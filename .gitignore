@@ -1,0 +1,8 @@
+# Letöltött és generált adatok: kiskorú játékosok nevei és statisztikái – nem kerülnek a repóba.
+# Futtatással (python vlstat.py ...) bármikor újra előállíthatók.
+data/
+output/
+
+__pycache__/
+*.pyc
+.claude/
