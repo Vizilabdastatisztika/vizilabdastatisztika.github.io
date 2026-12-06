@@ -1,0 +1,16 @@
+name = "vizilabda-szamlalo"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+OLDAL = "https://vizilabdastatisztika.github.io"
+
+[triggers]
+crons = ["15 2 * * *"]   # napi takarítás
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vizilabda-szamlalo"
+database_id = "4d5485c2-bad9-4986-bb72-d66272817c65"

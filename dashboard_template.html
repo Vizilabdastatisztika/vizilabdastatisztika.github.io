@@ -424,6 +424,7 @@ th,td{padding:8px 5px}
 
 <footer hidden><div class="wrap">
   <p id="src"></p>
+  <p style="max-width:78ch;margin-top:6px">A látogatottságot névtelenül, sütik nélkül mérjük: a bajnokságot, a nézet típusát, a forrásoldalt és azt, hogy telefonról jöttél-e. IP-címet nem tárolunk. A számlálót a Cloudflare futtatja.</p>
   <details><summary>Hogyan számoljuk a pontot?</summary>
   <p style="max-width:78ch">Az MVLSZ IVR rendszerének pontszámítása szerint, az eseménylistából. A súlyokat a hivatalos pontokból fejtettük vissza. Ahol az IVR összesítője és az eseménylista eltér, az eseménylistát vesszük alapul.</p>
   <div class="wt" id="weights"></div></details>
@@ -431,6 +432,7 @@ th,td{padding:8px 5px}
 
 <script>
 /*__POOL_JS__*/
+/*__COUNT_JS__*/
 const INLINE = /*__DATA__*/null;
 {
 const NS='http://www.w3.org/2000/svg';
@@ -884,7 +886,7 @@ function route(){const h=location.hash.slice(1)||'szezon',v=h.split('-')[0],id=h
   const view=views.includes(v)?v:'szezon';
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));
   document.querySelectorAll('.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  cur.show(view,id);Pool.mount($(`#v-${view} .pool`));scrollTo(0,0)}
+  cur.show(view,id);Pool.mount($(`#v-${view} .pool`));scrollTo(0,0);Count.hit(L.meta.competition_id,view)}
 const compUrl=id=>INLINE?`../${id}_bajnoksag/kimutatas.html`:`../${id}/`,cname=s=>s.replace(/[\s,]+$/,'');
 {const C=L.meta.comps||[],cats=[...new Set(C.map(c=>c.cat))],rk=c=>['Feln','Orsz','Regi'].findIndex(x=>c.startsWith(x))+1||9;cats.sort((a,b)=>rk(a)-rk(b));
  $('#compTxt').textContent=cname(L.meta.competition);

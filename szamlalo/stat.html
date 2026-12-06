@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Látogatottság</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Unbounded:wght@400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1220);--ink:light-dark(#0a1730,#e6edf8);--ink2:light-dark(#55627a,#98a6bf);--rule:light-dark(#e4e9f1,#1e2a3f);--panel:light-dark(#f1f5fb,#111c2e);--own:light-dark(#0b49d6,#4d86ff);--ball:#ffd60a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif}
+h1,h2,p,dl,dd{margin:0}
+h1,h2,dd{font-family:Unbounded,Archivo,sans-serif;letter-spacing:-.03em}
+header{margin:12px;border-radius:28px;color:#fff;background:linear-gradient(light-dark(#0a5cdb,#06214f),light-dark(#083cae,#04163a));padding:34px 0 26px}
+.wrap{width:calc(100% - 40px);max-width:1080px;margin:0 auto}
+.bar{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center}
+h1{font-size:clamp(26px,4vw,42px);font-weight:700;line-height:1.1}
+h2{font-size:18px;font-weight:600;margin-bottom:12px}
+.seg{display:flex;gap:2px;background:rgb(3 30 100/.38);border-radius:99px;padding:4px}
+.seg button{font:600 14px Archivo,Arial,sans-serif;border:0;border-radius:99px;background:none;color:#fff;height:36px;padding:0 15px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ball);color:#0a1730}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+dl{display:flex;flex-wrap:wrap;gap:16px 44px;margin-top:26px}
+dl div{display:flex;flex-direction:column-reverse}
+dd{font-size:28px;font-weight:700;line-height:1.2}
+dt{font-size:14px;color:#d6e6ff}
+#chart{display:block;width:100%;height:230px;margin-top:22px}
+#chart text{fill:#e3efff;font:12px Archivo,Arial,sans-serif}
+#tip{min-height:22px;font-size:14px;margin-top:8px;color:#e3efff}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:46px 56px;padding:34px 0 60px}
+.row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 52px;gap:14px;align-items:center;padding:7px 0;border-top:1px solid var(--rule)}
+.row i{display:block;height:8px;border-radius:4px;background:var(--own);min-width:3px}
+.row span:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.col{display:grid;gap:40px;align-content:start}
+.muted{color:var(--ink2)}
+footer{color:var(--ink2);font-size:13px;padding-bottom:40px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}header{margin:8px;border-radius:24px}dl{gap:14px 28px}dd{font-size:23px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="bar"><h1>Látogatottság</h1><div class="seg" role="group" aria-label="Időszak"><button data-n="7">7 nap</button><button data-n="30">30 nap</button><button data-n="90">90 nap</button><button data-n="365">1 év</button></div></div>
+  <dl id="nums"></dl>
+  <svg id="chart" role="img" aria-label="Napi látogatók"></svg>
+  <p id="tip" aria-live="polite"></p>
+</div></header>
+<main class="wrap">
+  <section><h2>Bajnokságok</h2><div id="baj"></div></section>
+  <div class="col"><section><h2>Nézetek</h2><div id="nez"></div></section><section><h2>Honnan jöttek</h2><div id="forr"></div></section></div>
+</main>
+<footer><div class="wrap">A látogató napi szám: aki két külön napon jön, kétszer számít. A reklámblokkolók egy része a számlálót is letiltja, ezért a valódi forgalom ennél több lehet.</div></footer>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),nf=n=>n.toLocaleString('hu-HU');
+const NEV={index:'Nyitóoldal',szezon:'Csapat',meccs:'Meccs',jatekos:'Játékos',osszehasonlitas:'Összehasonlítás'};
+const day=s=>new Date(s+'T12:00:00').toLocaleDateString('hu-HU',{month:'short',day:'numeric'});
+let names={index:'Nyitóoldal'},D=null;
+const sum=(m,k,n)=>m.set(k,(m.get(k)||0)+n);
+function bars(el,it){const mx=Math.max(1,...it.map(x=>x[1]));$(el).innerHTML=it.length?it.map(([t,n])=>`<div class="row"><span>${esc(t)}</span><i style="width:${n/mx*100}%"></i><span>${nf(n)}</span></div>`).join(''):'<p class="muted">Ebben az időszakban nincs adat.</p>'}
+function draw(){if(!D)return;const d=D.napok,t=k=>d.reduce((a,x)=>a+x[k],0),L=t('latogato'),ma=d.at(-1);
+  $('#nums').innerHTML=[['látogató ma',nf(ma.latogato)],['megnyitás ma',nf(ma.megnyitas)],['napi átlag látogató',nf(Math.round(L/d.length*10)/10)],['megnyitás összesen',nf(t('megnyitas'))],['telefonról',L?Math.round(t('mobil')/L*100)+'%':'–']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  const s=$('#chart'),W=s.clientWidth,H=230,l=34,b=24,p=12,bw=(W-l)/d.length,mx=Math.max(4,...d.map(x=>x.latogato)),pow=10**Math.floor(Math.log10(mx/3)),st=Math.max(1,[1,2,5,10].map(k=>k*pow).find(k=>mx/k<=4)||pow*10),top=Math.ceil(mx/st)*st,y=v=>p+(H-b-p)*(1-v/top);let o='';
+  for(let v=0;v<=top;v+=st)o+=`<line x1="${l}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#fff" stroke-opacity="${v?.2:.5}"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end">${nf(v)}</text>`;
+  const every=Math.ceil(54/bw),w=Math.max(1,Math.min(26,bw*.66));
+  d.forEach((x,i)=>{const cx=l+bw*(i+.5),h=y(0)-y(x.latogato);if(h)o+=`<rect x="${cx-w/2}" y="${y(x.latogato)}" width="${w}" height="${h}" rx="${Math.min(4,w/2)}" fill="${i===d.length-1?'#ffd60a':'#fff'}"/>`;
+    if((d.length-1-i)%every===0&&cx>l+16)o+=`<text x="${Math.min(cx,W-18)}" y="${H-6}" text-anchor="middle">${day(x.nap)}</text>`;
+    o+=`<rect data-i="${i}" x="${l+bw*i}" y="0" width="${bw}" height="${H-b}" fill="transparent"/>`});
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=o;
+  const say=i=>{const x=d[i];$('#tip').textContent=`${day(x.nap)}: ${nf(x.latogato)} látogató, ${nf(x.megnyitas)} megnyitás`};say(d.length-1);s.onpointermove=s.onpointerdown=e=>{const i=e.target.dataset?.i;if(i!=null)say(+i)};s.onpointerleave=()=>say(d.length-1);
+  const B=new Map,N=new Map;for(const r of D.nezetek){sum(B,r.baj,r.n);sum(N,r.nezet,r.n)}const desc=m=>[...m].sort((a,b)=>b[1]-a[1]);
+  bars('#baj',desc(B).map(([k,n])=>[names[k]||`${k}. bajnokság`,n]));bars('#nez',desc(N).map(([k,n])=>[NEV[k]||k,n]));bars('#forr',D.forrasok.map(r=>[r.host,r.n]))}
+async function load(n){document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===n));
+  try{const r=await fetch('/adat.json?nap='+n);if(!r.ok)throw r.status;D=await r.json();draw()}catch(e){$('#tip').textContent='Az adatok most nem tölthetők be. Frissítsd az oldalt.'}}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>load(+b.dataset.n));new ResizeObserver(draw).observe($('#chart'));load(30);
+// a bajnokságok neve a nyilvános nyitóoldalról jön
+fetch('__OLDAL__/').then(r=>r.text()).then(t=>{for(const li of new DOMParser().parseFromString(t,'text/html').querySelectorAll('li[data-id]'))names[li.dataset.id]=li.querySelector('b').textContent;draw()}).catch(()=>{});
+</script>
+</body>
+</html>

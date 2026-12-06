@@ -54,7 +54,7 @@ A program minden bajnokság **összes lezárt meccsét** feldolgozza.
 - **Játékos:** pont és minden mutató meccsről meccsre, helyezés a csapatban és a bajnokságban; gombbal hozzáadható az összehasonlításhoz.
 - **Összehasonlítás:** legfeljebb 4 játékos a bajnokság **bármelyik csapatából** (csapat + játékos választóval, vagy kereséssel a bajnokság teljes játékoslistájában). A meccsek a játékos csapatának sorszáma szerint (1., 2., 3. meccs…) kerülnek egymás mellé; a tooltip mutatja az ellenfelet és a dátumot.
 
-A kimutatás sablonja a `dashboard_template.html`, a nyitóoldalé az `index_template.html`, a fejlécek mozgó vize a `pool.js`, a világos/sötét kapcsoló a `theme.js` (mindkettő beépül mindkét sablonba), az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
+A kimutatás sablonja a `dashboard_template.html`, a nyitóoldalé az `index_template.html`, a fejlécek mozgó vize a `pool.js`, a világos/sötét kapcsoló a `theme.js`, a látogatottság-mérés a `count.js` (mindhárom beépül mindkét sablonba), az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
 
 A CSV-k Excelben közvetlenül megnyithatók (`;` elválasztó, UTF-8).
 
@@ -73,6 +73,15 @@ A `.github/workflows/frissites.yml` minden nap 04:00 UTC-kor (és minden `main`-
 - Az oldal `noindex` jelölést és `robots.txt`-t kap, hogy a keresők ne listázzák a játékosok nevét.
 - Egyszeri beállítás: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 - A GitHub 60 nap repó-aktivitás nélkül automatikusan kikapcsolja az ütemezett futást; ilyenkor az Actions fülön egy kattintással újra bekapcsolható.
+
+## Látogatottság
+
+A közzétett oldal megnyitásait saját számláló méri (`szamlalo/`: Cloudflare Worker és D1 adatbázis, EU-s tárolással). Statisztika, jelszóval: **https://vizilabda-szamlalo.vizilabdastat.workers.dev/** (a felhasználónév bármi lehet).
+
+- Tárolt adat: napi megnyitások bajnokságonként és nézetenként, napi látogatók száma, ebből telefonos, forrásoldalak. Nincs süti, IP-cím, és az sem, hogy melyik csapatot, meccset vagy játékost nézték. A napi látogatókat megkülönböztető kódokat a napi takarítás legfeljebb két nap után törli.
+- Telepítés módosítás után: a `szamlalo/` mappában `npx wrangler@4 deploy`.
+- Jelszó megadása vagy cseréje: ugyanott `npx wrangler@4 secret put STAT_JELSZO`.
+- Mentés: a `/adat.json?nap=400` cím ugyanezzel a jelszóval adja vissza az összesített számokat.
 
 ## Fájlok
 

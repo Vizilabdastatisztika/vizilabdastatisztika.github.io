@@ -83,9 +83,10 @@ li span{text-align:left}
 <!--__LIST__-->
 <p id="none" hidden>Nincs ilyen csapat vagy bajnokság ebben a szezonban.</p>
 </main>
-<footer><div class="wrap"><!--__FOOT__--></div></footer>
+<footer><div class="wrap"><!--__FOOT__--><p style="max-width:78ch;margin-top:6px">A látogatottságot névtelenül, sütik nélkül mérjük: a bajnokságot, a nézet típusát, a forrásoldalt és azt, hogy telefonról jöttél-e. IP-címet nem tárolunk. A számlálót a Cloudflare futtatja.</p></div></footer>
 <script>
 /*__POOL_JS__*/
+/*__COUNT_JS__*/
 {
 // ---- felülnézeti pálya: 45 egység = 1 méter, a gólvonal x = 570-nél
 const ATT=[[478,66],[462,160],[462,280],[478,374],[292,136],[292,304]],DEF=[[512,112],[508,328],[434,220],[372,184],[372,256]],GK=[548,220];
@@ -117,6 +118,7 @@ function find(){const s=norm(q.value);let any=false;
   for(const sec of document.querySelectorAll('section'))sec.hidden=!sec.querySelector('li:not([hidden])');
   document.getElementById('none').hidden=any}
 q.addEventListener('input',find);if(q.value)find();
+Count.hit('index','index');
 }
 </script>
 </body>

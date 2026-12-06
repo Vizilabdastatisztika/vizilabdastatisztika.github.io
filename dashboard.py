@@ -18,11 +18,12 @@ TEMPLATE = Path(__file__).resolve().parent / "dashboard_template.html"
 INDEX_TEMPLATE = TEMPLATE.with_name("index_template.html")
 POOL_JS = TEMPLATE.with_name("pool.js")  # a fejléc vize, mindkét sablonba bekerül
 THEME_JS = TEMPLATE.with_name("theme.js")  # világos/sötét kapcsoló, mindkét sablonba bekerül
+COUNT_JS = TEMPLATE.with_name("count.js")  # névtelen látogatottság-mérés, mindkét sablonba bekerül
 
 
 def read_template(path: Path) -> str:
     html = path.read_text(encoding="utf-8")
-    for mark, js in (("/*__POOL_JS__*/", POOL_JS), ("/*__THEME_JS__*/", THEME_JS)):
+    for mark, js in (("/*__POOL_JS__*/", POOL_JS), ("/*__THEME_JS__*/", THEME_JS), ("/*__COUNT_JS__*/", COUNT_JS)):
         html = html.replace(mark, js.read_text(encoding="utf-8"))
     return html
 
