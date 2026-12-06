@@ -17,10 +17,15 @@ from rules import EVENTS, HU, PLAYER_FIELDS, PT_BUCKET, PT_BUCKET_GK, TEAM_FIELD
 TEMPLATE = Path(__file__).resolve().parent / "dashboard_template.html"
 INDEX_TEMPLATE = TEMPLATE.with_name("index_template.html")
 POOL_JS = TEMPLATE.with_name("pool.js")  # a fejléc vize, mindkét sablonba bekerül
+THEME_JS = TEMPLATE.with_name("theme.js")  # világos/sötét kapcsoló, mindkét sablonba bekerül
 
 
 def read_template(path: Path) -> str:
-    return path.read_text(encoding="utf-8").replace("/*__POOL_JS__*/", POOL_JS.read_text(encoding="utf-8"))
+    html = path.read_text(encoding="utf-8")
+    for mark, js in (("/*__POOL_JS__*/", POOL_JS), ("/*__THEME_JS__*/", THEME_JS)):
+        html = html.replace(mark, js.read_text(encoding="utf-8"))
+    return html
+
 
 # A kimutatásba kerülő játékosmezők (rövid kulcs -> rules mező). A kulcsok rövidek, hogy a fájl kicsi maradjon.
 F = {

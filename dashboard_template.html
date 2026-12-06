@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/*__THEME_JS__*/
+</script>
 <meta name="robots" content="noindex, nofollow">
 <title>Vízilabda statisztika</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 22C2 10 8 4 16 4s14 6 13 18c0 2-1 3-3 3H6c-2 0-3-1-3-3z' fill='%230b49d6'/%3E%3Ccircle cx='19' cy='21' r='7' fill='%23ffd60a'/%3E%3C/svg%3E">
@@ -53,6 +56,12 @@ td a:hover,.hb a:hover,.dumb a:hover{text-decoration:underline}
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current=page]{background:var(--ball);color:#0a1730}
 .top .pick{margin-left:auto;font-size:14px;font-weight:550}
+#compTxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.theme{flex:none;display:grid;place-items:center;width:40px;height:40px;margin-left:-10px;border:0;border-radius:50%;background:var(--panel);color:var(--ink);cursor:pointer}
+.theme:hover{background:var(--rule)}
+.theme:focus-visible{border-radius:50%}
+.theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.theme[aria-pressed=false] .sun,.theme[aria-pressed=true] .moon{display:none}
 
 /* legördülő, ami szövegnek látszik */
 .pick{position:relative;display:inline-flex;align-items:center;gap:.45em;max-width:100%;cursor:pointer}
@@ -287,7 +296,8 @@ footer{color:var(--ink2);font-size:13px;padding:0 0 40px}
 }
 @media(max-width:760px){
 body{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
-.top .wrap{height:52px;gap:14px}
+.top .wrap{height:52px;gap:12px}
+.theme{width:36px;height:36px;margin-left:0}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-radius:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--rule)}
 .tabs a{flex-direction:column;justify-content:center;gap:2px;height:52px;padding:0;border-radius:16px;font-size:11px;font-stretch:90%}
 .tabs a svg{display:block}
@@ -326,6 +336,7 @@ th,td{padding:8px 5px}
   <a class="brand" id="allComps" href="../index.html" aria-label="Összes bajnokság"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22C2 10 8 4 16 4s14 6 13 18c0 2-1 3-3 3H6c-2 0-3-1-3-3z" style="fill:var(--own)"/><circle cx="19" cy="21" r="7" fill="#ffd60a"/><circle cx="19" cy="21" r="3.2" fill="none" stroke="#0a1730" stroke-width="1.8"/></svg><span>Vízilabda statisztika</span></a>
   <nav class="tabs" aria-label="Nézetek"><a href="#szezon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-6M21 20V8"/></svg>Csapat</a><a href="#meccs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M12 5v14M7.2 10v4M16.8 10v4"/></svg>Meccs</a><a href="#jatekos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17C2.5 8 7 4 12 4s9.5 4 9 13c0 1-.6 1.5-1.5 1.5h-15C3.6 18.5 3 18 3 17z"/><circle cx="14" cy="14.5" r="3.6"/></svg>Játékos</a><a href="#osszehasonlitas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 4 8l4 4M4 8h15M16 12l4 4-4 4M20 16H5"/></svg>Összehasonlítás</a></nav>
   <label class="pick" id="compPick"><span id="compTxt"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3.5 6 9l5-5.5"/></svg><select id="compSel" aria-label="Bajnokság"></select></label>
+  <button class="theme" type="button" aria-pressed="false" aria-label="Sötét mód" title="Világos vagy sötét mód"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
 </div></div>
 
 <main hidden>

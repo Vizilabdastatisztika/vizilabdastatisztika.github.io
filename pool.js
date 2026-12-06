@@ -31,7 +31,7 @@ const Pool=(()=>{
   function loop(t){raf=0;if(!seen||document.hidden||calm.matches||!gl)return;if(t-last>30){last=t;paint()}raf=requestAnimationFrame(loop)}
   const wake=()=>{paint();if(!raf)raf=requestAnimationFrame(loop)};
   const io=new IntersectionObserver(e=>{seen=e.at(-1).isIntersecting;if(seen)wake()}),ro=new ResizeObserver(paint);
-  document.addEventListener('visibilitychange',()=>document.hidden||wake());night.addEventListener('change',paint);calm.addEventListener('change',wake);
+  document.addEventListener('visibilitychange',()=>document.hidden||wake());night.addEventListener('change',paint);document.addEventListener('vl-theme',paint);calm.addEventListener('change',wake);
   cv.addEventListener('webglcontextlost',()=>{gl=null;cv.remove()});
   const drop=(x,y)=>{drops.set([x,y,now()],n*3);n=(n+1)%8};
   let lx=0,ly=0;

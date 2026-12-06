@@ -46,6 +46,7 @@ A program minden bajnokság **összes lezárt meccsét** feldolgozza.
 ### A kimutatás
 
 - **Választás:** a bajnokság a jobb felső sarokban, a csapat, a meccs és a játékos a saját címére kattintva váltható. A csapatválasztást a böngésző bajnokságonként megjegyzi; `#csapat-<id>` végű linkkel közvetlenül is megnyitható egy csapat.
+- **Világos és sötét mód:** alapból a készülék beállítását követi; a jobb felső gombbal átváltható, és a böngésző megjegyzi.
 - **Medence:** minden nézet tetején a legfontosabb ábra. Csapatnál minden meccs egy kapszula: a sárga vége a lőtt, a fehér karikás vége a kapott gól, tehát ha a sárga van felül, az győzelem. Meccsen az előny alakulása gólról gólra, játékosnál a pont meccsenként.
 - **Lövéstérkép:** lövések és gólok helyzet szerint (akció, center, emberelőny, büntető…). A helyek jelképesek, mert az IVR csak a lövés típusát rögzíti, a helyét nem.
 - **Csapat:** tabella szakaszonként és csoportonként (pl. „Alapszakasz – Észak-kelet”, „Negyeddöntők – 1. párosítás”), a meccseredményekből számolva, utolsó 5 meccs formájával; sorra kattintva csapatot vált. Meccslista; 19 csapatmutató az ellenfelekhez és a bajnoki mezőnyhöz mérve (egy sorra kattintva meccsről meccsre és játékosonként), negyedek, fejlődés, játékostábla.
@@ -53,7 +54,7 @@ A program minden bajnokság **összes lezárt meccsét** feldolgozza.
 - **Játékos:** pont és minden mutató meccsről meccsre, helyezés a csapatban és a bajnokságban; gombbal hozzáadható az összehasonlításhoz.
 - **Összehasonlítás:** legfeljebb 4 játékos a bajnokság **bármelyik csapatából** (csapat + játékos választóval, vagy kereséssel a bajnokság teljes játékoslistájában). A meccsek a játékos csapatának sorszáma szerint (1., 2., 3. meccs…) kerülnek egymás mellé; a tooltip mutatja az ellenfelet és a dátumot.
 
-A kimutatás sablonja a `dashboard_template.html`, a nyitóoldalé az `index_template.html`, a fejlécek mozgó vize a `pool.js` (mindkét sablonba beépül), az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
+A kimutatás sablonja a `dashboard_template.html`, a nyitóoldalé az `index_template.html`, a fejlécek mozgó vize a `pool.js`, a világos/sötét kapcsoló a `theme.js` (mindkettő beépül mindkét sablonba), az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
 
 A CSV-k Excelben közvetlenül megnyithatók (`;` elválasztó, UTF-8).
 
