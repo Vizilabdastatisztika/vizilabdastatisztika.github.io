@@ -52,8 +52,22 @@ A CSV-k Excelben közvetlenül megnyithatók (`;` elválasztó, UTF-8).
 
 A program minden meccsnél összeveti a saját számítását az IVR hivatalos statisztikájával. Az eltéréseket a `validalas.csv` tartalmazza; ezek jellemzően az IVR összesítő táblájának hibái (lásd [MODSZERTAN.md](MODSZERTAN.md), 4. pont).
 
+## Automatikus frissítés (GitHub Actions + GitHub Pages)
+
+A `.github/workflows/frissites.yml` minden nap 04:00 UTC-kor (és minden `main`-re pusholáskor) lefuttatja a `vlstat.py`-t a GitHub szerverén, és a kimutatást közzéteszi:
+
+**https://langizolihma.github.io/Vizilabda_statisztika/**
+
+- Kézi indítás: a repó **Actions** fülén → „Kimutatás frissítése” → **Run workflow**.
+- A bajnokság és a csapat a workflow `env` részében állítható (`COMPETITION`, `TEAM`).
+- Az adat nem kerül a repóba, csak a közzétett oldalba. A már letöltött meccseket a GitHub gyorsítótára őrzi, így naponta csak az újakat kéri le.
+- Az oldal `noindex` jelölést és `robots.txt`-t kap, hogy a keresők ne listázzák a játékosok nevét.
+- Egyszeri beállítás: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+- A GitHub 60 nap repó-aktivitás nélkül automatikusan kikapcsolja az ütemezett futást; ilyenkor az Actions fülön egy kattintással újra bekapcsolható.
+
 ## Fájlok
 
 - `vlstat.py`: letöltés, számítás, export
 - `rules.py`: eseménykódok, statisztikai mezők, pontsúlyok (itt kell módosítani, ha a szabály változik)
-- `data/cache/`: letöltött, személyes adatoktól megtisztított meccsadatok
+- `data/cache/`: letöltött, személyes adatoktól megtisztított meccsadatok (nincs a repóban)
+- `.github/workflows/frissites.yml`: napi automatikus frissítés és közzététel

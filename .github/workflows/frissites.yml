@@ -1,0 +1,64 @@
+name: Kimutatás frissítése
+
+on:
+  schedule:
+    - cron: "0 4 * * *"      # minden nap 04:00 UTC (nyáron 6:00, télen 5:00 magyar idő)
+  workflow_dispatch:          # kézi indítás: Actions fül → "Kimutatás frissítése" → Run workflow
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  COMPETITION: "2221"
+  TEAM: "MA-KA Szentes"
+  TZ: Europe/Budapest
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # a már letöltött meccsek gyorsítótára: így csak az új meccseket kéri le az IVR-ből
+      - uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: ivr-${{ env.COMPETITION }}-${{ github.run_id }}
+          restore-keys: ivr-${{ env.COMPETITION }}-
+
+      - name: Adatok letöltése és számítás
+        run: python vlstat.py --competition "$COMPETITION" --team "$TEAM"
+
+      - name: Oldal összeállítása
+        run: |
+          mkdir -p site
+          cp "output/${COMPETITION}_bajnoksag/web/index.html" site/index.html
+          cp "output/${COMPETITION}_bajnoksag/web/data.json" site/data.json
+          printf 'User-agent: *\nDisallow: /\n' > site/robots.txt
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
