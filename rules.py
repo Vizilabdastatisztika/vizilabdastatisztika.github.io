@@ -43,6 +43,7 @@ EVENTS = {
     "PF": ("Büntető hiba (5 m-est okozott)", ["exclusions", "exclusion_with_penalty"],             -0.5, [], 0.0),
     "EN": ("Kiállítás 4 percre (brutalitás)", ["exclusions", "exclusion_4min"],                    -2.5, [], 0.0),
     "SR": ("Cserés kiállítás piroslappal (durvaság)", ["exclusions", "exclusion_with_substitution", "red_cards"], -1.5, [], 0.0),
+    "ES": ("Kiállítás cserével (durvaság)", ["exclusions", "exclusion_with_substitution"], -1.5, [], 0.0),
     "RC": ("Piroslap",                 [],                                                          0.0, [], 0.0),
     "TF": ("Támadóhiba",               ["offensive_fouls"],                                         -0.2, [], 0.0),
     # --- Kiharcolt / pozitív események --------------------------------------------------------
@@ -138,6 +139,6 @@ PT_BUCKET = {
     "AS": "assist",
     "TA": "steal",
     **{c: "miss" for c in ("SA", "SC", "SF", "SH", "SX", "ST", "SP", "MA", "MC", "MF", "MH", "MX", "MT", "MP")},
-    **{c: "foul" for c in ("EF", "EC", "PF", "EN", "TF")},
+    **{c: "foul" for c in ("EF", "EC", "PF", "EN", "SR", "ES", "TF")},
 }
 PT_BUCKET_GK = "save"  # kapusként szerzett pont (védések)

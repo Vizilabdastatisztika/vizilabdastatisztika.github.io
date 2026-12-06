@@ -1,24 +1,29 @@
-# Vízilabda utánpótlás statisztika
+# Vízilabda statisztika
 
-Az MVLSZ IVR nyilvános adataiból (eseménylisták, jegyzőkönyvek) játékos- és csapatstatisztikát készít.
+Az MVLSZ IVR nyilvános adataiból (eseménylisták, jegyzőkönyvek) játékos- és csapatstatisztikát készít az aktuális szezon **összes bajnokságára**: felnőtt férfi és női, országos utánpótlás (fiú, leány), regionális bajnokságok.
 A pontszámítás és az adatforrások leírása: [MODSZERTAN.md](MODSZERTAN.md).
 
 ## Futtatás (Python 3.10+, külső csomag nem kell)
 
 ```
-python vlstat.py --competition 2221 --team "MA-KA Szentes"
-python vlstat.py --competition 2221 --team "MA-KA Szentes" --refresh
+python vlstat.py                              # az aktuális szezon összes bajnoksága
+python vlstat.py --competition 2221 2219      # csak a megadott bajnokságok
+python vlstat.py --refresh                    # a már letöltött meccsek újratöltése is
 ```
 
-- `--competition`: IVR bajnokság-azonosító. Például 2221 = Telekom Országos Fiú A1 Gyermek, 2219 = Serdülő A1, 2217 = Ifjúsági A1 (2026/27).
-- `--team`: a csapatnév része. Az ékezet, a szóköz és a kötőjel nem számít.
+- `--competition`: egy vagy több IVR bajnokság-azonosító. Például 2203 = Férfi OB I, 2207 = Női OB I, 2217 / 2219 / 2221 = Fiú Ifjúsági / Serdülő / Gyermek A1 (2026/27). Ha nincs megadva, az aktuális szezon minden olyan bajnoksága, amelyben már van lejátszott meccs.
+- `--season`: IVR szezon-azonosító (alapértelmezés: az IVR szerint aktuális szezon).
+- `--team` (alapértelmezés: MA-KA Szentes): ahol ez a csapat szerepel, ott elkészülnek a részletes csapat-CSV-k, és a kimutatás vele nyílik meg. A csapatnév része is elég; az ékezet, a szóköz és a kötőjel nem számít.
 - `--refresh`: a már letöltött meccseket is újratölti. Enélkül csak a bajnokság meccslistája frissül, a meccsadatok a gyorsítótárból jönnek.
 
 ## Kimenet
 
-A program a bajnokság **összes lezárt meccsét** feldolgozza (a `--team` csak azt dönti el, melyik csapat CSV-i készüljenek el, és melyik csapattal nyíljon meg a kimutatás először).
+A program minden bajnokság **összes lezárt meccsét** feldolgozza.
 
-### `output/<bajnokság>_bajnoksag/` – a teljes bajnokság
+- `output/index.html`: **nyitóoldal**, a bajnokságok listája kategóriánként (felnőtt férfi, felnőtt női, országos utánpótlás fiú/leány, regionális).
+- `output/site/`: a teljes webes változat (ezt teszi közzé a GitHub Pages).
+
+### `output/<bajnokság-id>_bajnoksag/` – bajnokságonként
 
 | Fájl | Tartalom |
 |---|---|
@@ -27,7 +32,7 @@ A program a bajnokság **összes lezárt meccsét** feldolgozza (a `--team` csak
 | `validalas.csv` | ahol a számolt érték eltér az IVR hivatalos meccsstatisztikájától (meccs, játékos, mező, számolt, hivatalos) |
 | `web/index.html` + `web/data.json` | ugyanez a kimutatás külön adatfájllal, webes közzétételhez |
 
-### `output/<bajnokság>_<csapat>/` – a `--team` csapat részletes CSV-i
+### `output/<bajnokság-id>_<csapat>/` – a `--team` csapat részletes CSV-i (ahol szerepel)
 
 | Fájl | Tartalom |
 |---|---|
@@ -40,11 +45,11 @@ A program a bajnokság **összes lezárt meccsét** feldolgozza (a `--team` csak
 
 ### A kimutatás
 
-- **Csapatválasztó** a fejlécben: bármelyik csapat nézhető, a választást a böngésző megjegyzi.
-- **Szezon:** bajnoki tabella (a meccseredményekből számolva, utolsó 5 meccs formája; sorra kattintva csapatot vált), a kiválasztott csapat mutatói meccsről meccsre, negyedek, fejlődés, játékosrangsor.
+- **Bajnokság- és csapatválasztó** a fejlécben: bármelyik bajnokság és csapat nézhető, a választást a böngésző bajnokságonként megjegyzi.
+- **Szezon:** tabella szakaszonként és csoportonként (pl. „Alapszakasz – Észak-kelet”, „Negyeddöntők – 1. párosítás”), a meccseredményekből számolva, utolsó 5 meccs formájával; sorra kattintva csapatot vált, a kiválasztott csapat mutatói meccsről meccsre, negyedek, fejlődés, játékosrangsor.
 - **Meccs:** meccsválasztó, eredmény alakulása, csapat-összevetés, minden mutató negyedenként és játékosonként, eseménynapló.
 - **Játékos:** csempék és minden mutató meccsről meccsre; gombbal hozzáadható az összehasonlításhoz.
-- **Összehasonlítás:** legfeljebb 4 játékos **bármelyik csapatból** (csapat + játékos választóval, vagy kereséssel a bajnokság teljes játékoslistájában). A meccsek a játékos csapatának sorszáma szerint (1., 2., 3. meccs…) kerülnek egymás mellé; a tooltip mutatja az ellenfelet és a dátumot.
+- **Összehasonlítás:** legfeljebb 4 játékos a bajnokság **bármelyik csapatából** (csapat + játékos választóval, vagy kereséssel a bajnokság teljes játékoslistájában). A meccsek a játékos csapatának sorszáma szerint (1., 2., 3. meccs…) kerülnek egymás mellé; a tooltip mutatja az ellenfelet és a dátumot.
 
 A kimutatás sablonja a `dashboard_template.html`, az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
 
@@ -59,7 +64,8 @@ A `.github/workflows/frissites.yml` minden nap 04:00 UTC-kor (és minden `main`-
 **https://langizolihma.github.io/Vizilabda_statisztika/**
 
 - Kézi indítás: a repó **Actions** fülén → „Kimutatás frissítése” → **Run workflow**.
-- A bajnokság és a csapat a workflow `env` részében állítható (`COMPETITION`, `TEAM`).
+- Mindig az IVR szerint aktuális szezon összes bajnokságát dolgozza fel; az alapértelmezett csapat a workflow `env` részében állítható (`TEAM`).
+- Az első futás üres gyorsítótárral kb. egy óra, utána néhány perc.
 - Az adat nem kerül a repóba, csak a közzétett oldalba. A már letöltött meccseket a GitHub gyorsítótára őrzi, így naponta csak az újakat kéri le.
 - Az oldal `noindex` jelölést és `robots.txt`-t kap, hogy a keresők ne listázzák a játékosok nevét.
 - Egyszeri beállítás: **Settings → Pages → Build and deployment → Source: GitHub Actions**.

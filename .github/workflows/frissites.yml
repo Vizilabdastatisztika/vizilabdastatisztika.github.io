@@ -17,14 +17,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  COMPETITION: "2221"
-  TEAM: "MA-KA Szentes"
+  TEAM: "MA-KA Szentes"       # ahol szerepel, ezzel a csapattal nyílik meg a kimutatás először
   TZ: Europe/Budapest
   PYTHONIOENCODING: utf-8
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 240      # az első futás (üres gyorsítótár) kb. 1 óra, utána néhány perc
     steps:
       - uses: actions/checkout@v4
 
@@ -36,22 +36,15 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: data/cache
-          key: ivr-${{ env.COMPETITION }}-${{ github.run_id }}
-          restore-keys: ivr-${{ env.COMPETITION }}-
+          key: ivr-${{ github.run_id }}
+          restore-keys: ivr-
 
-      - name: Adatok letöltése és számítás
-        run: python vlstat.py --competition "$COMPETITION" --team "$TEAM"
-
-      - name: Oldal összeállítása
-        run: |
-          mkdir -p site
-          cp "output/${COMPETITION}_bajnoksag/web/index.html" site/index.html
-          cp "output/${COMPETITION}_bajnoksag/web/data.json" site/data.json
-          printf 'User-agent: *\nDisallow: /\n' > site/robots.txt
+      - name: Adatok letöltése és számítás (az aktuális szezon összes bajnoksága)
+        run: python -u vlstat.py --team "$TEAM"
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: output/site
 
   deploy:
     needs: build

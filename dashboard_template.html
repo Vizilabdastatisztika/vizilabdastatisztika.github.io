@@ -127,7 +127,7 @@ td.add{color:var(--own);font-weight:700}
 <body>
 <div id="loading">Adatok betöltése…</div>
 <header class="band" hidden><div class="wrap">
-  <div class="teamrow"><label for="teamSel">Csapat:</label><select id="teamSel" class="poolsel"></select></div>
+  <div class="teamrow"><label for="compSel">Bajnokság:</label><select id="compSel" class="poolsel"></select><label for="teamSel">Csapat:</label><select id="teamSel" class="poolsel"></select><a id="allComps" href="../index.html" style="color:var(--poolink2);font-size:15px">Összes bajnokság</a></div>
   <div class="kicker" id="kicker"></div>
   <h1 id="title"></h1>
   <p class="lede" id="lede"></p>
@@ -143,6 +143,7 @@ td.add{color:var(--own);font-weight:700}
   <h2>Bajnoki tabella</h2>
   <p class="sub" id="ltSub"></p>
   <div class="legend"><span><span class="fm w">Gy</span> győzelem</span><span><span class="fm ow">Gy</span> győzelem ötösdobással</span><span><span class="fm ol">V</span> vereség ötösdobással</span><span><span class="fm l">V</span> vereség</span><span>Sorra kattintva a csapat oldalára vált.</span></div>
+  <div class="row" id="grRow" style="margin:8px 0 6px"></div>
   <div class="scroll" style="margin-bottom:40px"><table id="ltable"></table></div>
   <h2>Csapatmutatók a szezonban</h2>
   <p class="sub">Minden csapatmutató külön kártyán. Felül meccsről meccsre (vékony vonal: meccsenkénti érték, vastag: 3 meccses mozgóátlag – ez mutatja a tendenciát), alul a szezon játékos-rangsora az adott mutatóban. Egy pontra kattintva megnyílik a meccs.</p>
@@ -222,7 +223,7 @@ td.add{color:var(--own);font-weight:700}
 <footer class="band"><div class="wrap">
   <p id="src"></p>
   <details><summary>Hogyan számolódik a pont?</summary>
-  <p class="small">Az MVLSZ IVR rendszerének hivatalos pontszámítása, az eseménylistából. Ellenőrizve: a számolt pont minden meccsen egyezik a hivatalossal.</p>
+  <p class="small">Az MVLSZ IVR rendszerének hivatalos pontszámítása, az eseménylistából számolva. A súlyokat a hivatalos pontokból fejtettük vissza; a ritka eltérések az IVR összesítő táblájának hibáiból adódnak (az eseménylista a mérvadó).</p>
   <div class="wt small" id="weights"></div></details>
 </div></footer>
 
@@ -330,22 +331,29 @@ function teamView(ti){
 }
 // tabella a meccseredményekből (rendes játékidő: 3 pont, ötösdobással 2/1)
 const reg=(g,x)=>sum(g.q.slice(0,4),q=>q[x]);
-const ST=LT.map((t,i)=>({i,name:t.name,m:0,w:0,ow:0,d:0,ol:0,l:0,gf:0,ga:0,pts:0,ivr:0,form:[]}));
-for(const gi of ord){const g=LG[gi],so=g.q.length>4;
-  for(const[t,F,A,f,a]of[[g.h,g.hs,g.as,reg(g,0),reg(g,1)],[g.a,g.as,g.hs,reg(g,1),reg(g,0)]]){
-    const s=ST[t],res=F===A?'d':F>A?(so?'ow':'w'):(so?'ol':'l');
-    s.m++;s.gf+=f;s.ga+=a;s[res]++;s.pts+={w:3,ow:2,d:1,ol:1,l:0}[res];s.form.push({res,gi,F,A})}}
-for(const r of L.rows)if(r.t>=0)ST[r.t].ivr+=r.pts;
-const STAND=[...ST].sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf||x.name.localeCompare(y.name,'hu'));
-STAND.forEach((s,k)=>s.rank=k+1);
+const GR=L.meta.groups?.length?L.meta.groups:['Bajnokság'];
+const IVR=LT.map(()=>0);for(const r of L.rows)if(r.t>=0)IVR[r.t]+=r.pts;
+function standings(gr){const M=new Map();
+  for(const gi of ord){const g=LG[gi];if(gr>=0&&(g.gr??0)!==gr)continue;const so=g.q.length>4;
+    for(const[t,F,A,f,a]of[[g.h,g.hs,g.as,reg(g,0),reg(g,1)],[g.a,g.as,g.hs,reg(g,1),reg(g,0)]]){
+      const s=M.get(t)||(M.set(t,{i:t,name:LT[t].name,m:0,w:0,ow:0,d:0,ol:0,l:0,gf:0,ga:0,pts:0,form:[]}),M.get(t)),res=F===A?'d':F>A?(so?'ow':'w'):(so?'ol':'l');
+      s.m++;s.gf+=f;s.ga+=a;s[res]++;s.pts+={w:3,ow:2,d:1,ol:1,l:0}[res];s.form.push({res,gi,F,A})}}
+  const A=[...M.values()].sort((x,y)=>y.pts-x.pts||(y.gf-y.ga)-(x.gf-x.ga)||y.gf-x.gf||x.name.localeCompare(y.name,'hu'));A.forEach((s,k)=>s.rank=k+1);return A}
+const STG=GR.map((_,k)=>standings(k)),STALL=standings(-1);
+const grOfTeam=t=>TG[t].length?(LG[TG[t].at(-1)].gr??0):0;
+let curGr=0;
 function leagueTable(ti){
-  $('#ltSub').textContent=`${LT.length} csapat, ${LG.length} lejátszott meccs. A tabellát a meccseredményekből számoljuk (nem a hivatalos): győzelem 3, ötösdobásos győzelem 2, ötösdobásos vereség 1, vereség 0 pont. A gólarányban csak a rendes játékidő gólja szerepel. Csapatpont/M: a játékosok IVR-pontjainak összege, meccsenként átlagolva.`;
+  const ST=STG[curGr]||[],ng=new Set(ord.filter(gi=>(LG[gi].gr??0)===curGr)).size;
+  $('#grRow').innerHTML=GR.length>1?`<label for="grSel" class="muted">Szakasz / csoport:</label><select id="grSel">${GR.map((g,k)=>`<option value="${k}"${k===curGr?' selected':''}>${esc(g)}${STG[k].some(s=>s.i===ti)?' ●':''}</option>`).join('')}</select><span class="muted small">● a kiválasztott csapat csoportjai</span>`:'';
+  if(GR.length>1)$('#grSel').onchange=()=>{curGr=+$('#grSel').value;leagueTable(ti)};
+  $('#ltSub').textContent=`${GR.length>1?`${GR[curGr]}: `:''}${ST.length} csapat, ${ng} lejátszott meccs${GR.length>1?` (a bajnokság egészében ${LT.length} csapat, ${LG.length} meccs, ${GR.length} szakasz/csoport)`:''}. A tabellát a meccseredményekből számoljuk (nem a hivatalos): győzelem 3, ötösdobásos győzelem 2, ötösdobásos vereség 1, vereség 0 pont. A gólarányban csak a rendes játékidő gólja szerepel; a csoportok közötti pontátvitelt nem számolja. Csapatpont/M: a játékosok IVR-pontjainak összege meccsenként, a teljes bajnokságra.`;
   const th=(h,t,l)=>`<th class="${l?'l':'num'}"${t?` title="${esc(t)}"`:''}>${esc(h)}</th>`;
   $('#ltable').innerHTML=`<thead><tr>${th('#')}${th('Csapat','',1)}${th('M','lejátszott meccs')}${th('Gy','győzelem')}${th('ÖGy','győzelem ötösdobással')}${th('ÖV','vereség ötösdobással')}${th('V','vereség')}${th('Gólok','lőtt:kapott, rendes játékidő')}${th('GK','gólkülönbség')}${th('Pont')}${th('Csapatpont/M','IVR-csapatpont meccsenként')}${th('Utolsó 5 meccs','',1)}</tr></thead><tbody>${
-    STAND.map(s=>`<tr class="click${s.i===ti?' cur':''}" data-t="${s.i}"><td class="num">${s.rank}.</td><td class="l">${esc(s.name)}</td><td class="num">${s.m}</td><td class="num">${s.w}</td><td class="num">${s.ow}</td><td class="num">${s.ol}</td><td class="num">${s.l}</td><td class="num">${s.gf}:${s.ga}</td><td class="num">${esc(sg(s.gf-s.ga,0))}</td><td class="num"><b>${s.pts}</b></td><td class="num">${esc(nf(s.ivr/s.m,1))}</td><td class="l">${
+    ST.map(s=>`<tr class="click${s.i===ti?' cur':''}" data-t="${s.i}"><td class="num">${s.rank}.</td><td class="l">${esc(s.name)}</td><td class="num">${s.m}</td><td class="num">${s.w}</td><td class="num">${s.ow}</td><td class="num">${s.ol}</td><td class="num">${s.l}</td><td class="num">${s.gf}:${s.ga}</td><td class="num">${esc(sg(s.gf-s.ga,0))}</td><td class="num"><b>${s.pts}</b></td><td class="num">${esc(nf(IVR[s.i]/(TG[s.i].length||1),1))}</td><td class="l">${
       s.form.slice(-5).map(f=>`<span class="fm ${f.res}" title="${esc(`${LG[f.gi].date} · ${short(LT[opOf(f.gi,s.i)].name)} ${f.F}:${f.A}${f.res[0]==='o'?' (ötösdobással)':''}`)}">${f.res==='d'?'D':f.res.endsWith('w')?'Gy':'V'}</span>`).join('')}</td></tr>`).join('')}</tbody>`;
   $('#ltable').querySelectorAll('tr[data-t]').forEach(tr=>tr.onclick=()=>{setTeam(+tr.dataset.t);go('szezon');scrollTo({top:0})});
 }
+
 // a bajnokság minden játékosa (kulcs: játékos_csapat)
 const GPl={};
 for(const r of L.rows){if(!r.pl||r.t<0)continue;const key=r.p+'_'+r.t;
@@ -356,7 +364,7 @@ const ALL=Object.values(GPl);
 ALL.forEach(p=>{p.pts=Math.round(p.pts*100)/100;p.ppg=p.pts/p.gm;p.gk=(p.sv||0)+(p.gc||0)>(p.sh||0)*2});
 const PT={};for(const p of ALL)if(PT[p.id]==null||GPl[p.id+'_'+PT[p.id]].gm<p.gm)PT[p.id]=p.t;
 // összehasonlítás állapota
-let slots;try{slots=JSON.parse(localStorage.getItem('vl-cmp2'))}catch(e){}
+let slots;try{slots=JSON.parse(localStorage.getItem('vl-cmp2-'+L.meta.competition_id))}catch(e){}
 slots=Array.isArray(slots)&&slots.length===4?slots.map(k=>GPl[k]?k:null):null;
 const cmpHas=k=>!!slots?.includes(k);
 const cmpAdd=k=>{if(slots.includes(k))return true;const f=slots.indexOf(null);if(f<0)return false;slots[f]=k;return true};
@@ -377,7 +385,7 @@ function boot(D){
   $('#kicker').textContent=`${D.meta.competition} · ${nG} lejátszott meccs`;
   $('#title').textContent=`${TEAM}: ${w} győzelem ${nG} meccsből`;
   const better=dd2>dd1;
-  $('#lede').textContent=`A szezon második felében (${H2.length} meccs) a meccsenkénti gólkülönbség ${sg(dd1)} helyett ${sg(dd2)}, vagyis a csapat ${better?'javult':'visszaesett'} az első ${H1.length} meccshez képest. A lőtt gól meccsenként ${nf(avg(H1,i=>G[i].gf))} → ${nf(avg(H2,i=>G[i].gf))}, a kapott ${nf(avg(H1,i=>G[i].ga))} → ${nf(avg(H2,i=>G[i].ga))}.`;
+  $('#lede').textContent=nG<4?`${nG} lejátszott meccs: ${w} győzelem, ${l} vereség${d?`, ${d} döntetlen`:''}, gólarány ${gf}:${ga}. A félszezonok összevetéséhez legalább 4 meccs kell.`:`A szezon második felében (${H2.length} meccs) a meccsenkénti gólkülönbség ${sg(dd1)} helyett ${sg(dd2)}, vagyis a csapat ${better?'javult':'visszaesett'} az első ${H1.length} meccshez képest. A lőtt gól meccsenként ${nf(avg(H1,i=>G[i].gf))} → ${nf(avg(H2,i=>G[i].gf))}, a kapott ${nf(avg(H1,i=>G[i].ga))} → ${nf(avg(H2,i=>G[i].ga))}.`;
   const chg=(a,b,unit,good=1,dg=1)=>{if(a==null||b==null)return'';const dlt=b-a,ok=dlt*good>0;return `<i>${Math.abs(dlt)<1e-9?'változatlan':`<span class="${ok?'up':'down'}">${dlt>0?'▲':'▼'} ${sg(dlt,dg)}${unit}</span> a 2. félszezonban`}</i>`};
   const hero=[
     [`${w}–${d}–${l}`,'győzelem–döntetlen–vereség',''],
@@ -477,10 +485,11 @@ function boot(D){
   {const it=PL.map(p=>{const a=H1.map(i=>p.per[i]).filter(v=>v!=null),b=H2.map(i=>p.per[i]).filter(v=>v!=null);
       return a.length>=2&&b.length>=2?{p,a:sum(a)/a.length,b:sum(b)/b.length}:null}).filter(Boolean).sort((x,y)=>(y.b-y.a)-(x.b-x.a));
    $('#dumbSub').textContent=`Pont/meccs az első ${H1.length} és az utolsó ${H2.length} meccsen (legalább 2-2 meccs mindkét félben). Felül a legtöbbet javulók.`;
+   if(!it.length){$('#dumb').innerHTML='<p class="muted" style="grid-column:1/-1">Ehhez legalább 4 meccs kell, és olyan játékos, aki mindkét félszezonban legalább 2 meccset játszott.</p>'}else{
    const vs=it.flatMap(x=>[x.a,x.b,0]),lo=Math.min(...vs),hi=Math.max(...vs),X=v=>100*(v-lo)/(hi-lo||1);
    $('#dumb').innerHTML=it.map(x=>{const up=x.b>=x.a,c=up?'var(--own)':'var(--loss)';
      return `<a href="#jatekos-${x.p.id}" class="muted" style="color:var(--ink);text-decoration:none">${esc(x.p.name)}</a><div class="dtrack" title="${esc(nf(x.a,2))} → ${esc(nf(x.b,2))}"><i class="ax0" style="left:${X(0)}%"></i><i class="ln" style="left:${Math.min(X(x.a),X(x.b))}%;width:${Math.abs(X(x.b)-X(x.a))}%;background:${c};opacity:.45"></i><i class="d" style="left:${X(x.a)}%;background:var(--axis)"></i><i class="d" style="left:${X(x.b)}%;background:${c}"></i></div><span class="delta ${up?'g':'b'}">${up?'▲':'▼'} ${esc(sg(x.b-x.a,2))}</span>`}).join('')+
-     `<span></span><div class="small muted" style="position:relative;height:20px"><span style="position:absolute;left:0">${esc(nf(lo,1))}</span><span style="position:absolute;left:${X(0)}%;transform:translateX(-50%)">0</span><span style="position:absolute;right:0">${esc(nf(hi,1))}</span></div><span class="small muted">pont/meccs</span>`;}
+     `<span></span><div class="small muted" style="position:relative;height:20px"><span style="position:absolute;left:0">${esc(nf(lo,1))}</span><span style="position:absolute;left:${X(0)}%;transform:translateX(-50%)">0</span><span style="position:absolute;right:0">${esc(nf(hi,1))}</span></div><span class="small muted">pont/meccs</span>`;}}
 
   // pont-összetevő sáv
   const ppMax=Math.max(...PL.map(p=>Math.max(sum(PARTS,([k])=>Math.max(0,p.pp[k]||0)),-sum(PARTS,([k])=>Math.min(0,p.pp[k]||0)))),1);
@@ -558,7 +567,7 @@ function boot(D){
     const modes=[['key','Gólok, kiállítások'],['own','Csak '+short(TEAM)],['all','Minden esemény']];
     $('#evF').innerHTML=modes.map(([k,l])=>`<button class="chip" aria-pressed="${evMode===k}" data-m="${k}">${esc(l)}</button>`).join('');
     $('#evF').querySelectorAll('button').forEach(b=>b.onclick=()=>{evMode=b.dataset.m;showMatch(gi)});
-    const keyC=new Set(['GA','GC','GF','GT','GH','GX','GP','EF','EC','PF','EN','MP','SP','TO']);
+    const keyC=new Set(['GA','GC','GF','GT','GH','GX','GP','EF','EC','PF','EN','SR','ES','MP','SP','TO']);
     const L=E.filter(e=>evMode==='all'?e[5]!=='PS':evMode==='own'?e[3]===1&&e[4]:keyC.has(e[5]));
     $('#evlist').innerHTML=L.map(e=>{const c=D.codes[e[5]]||[e[5]||'?',0],goal=(e[5]||'')[0]==='G'&&e[5]!=='GK',pt=e[4]?c[1]:0;
       return `<div class="${goal?'goal':''}"><span>${e[1]>4?'Ö':e[1]+'.'}</span><span class="muted">${e[2]!=null?Math.floor(e[2]/60)+':'+String(e[2]%60).padStart(2,'0'):''}</span><i class="sw" style="background:${e[3]===1?'var(--own)':e[3]===0?'var(--opp)':'var(--axis)'}"></i><span>${esc(c[0])}${e[4]?' – '+esc(NM[e[4]]||''):''}</span><span class="pt ${pt>0?'g':pt<0?'b':'muted'}">${pt?esc(sg(pt)):''}</span><span class="sc">${e[6]}:${e[7]}</span></div>`}).join('')||'<div class="muted">Nincs ilyen esemény.</div>';
@@ -567,7 +576,7 @@ function boot(D){
     $('#mSide2').querySelectorAll('button').forEach(b=>b.onclick=()=>{mSide=+b.dataset.s;showMatch(gi)});
     const per=[...new Set(E.map(e=>e[1]).filter(q=>q>=1&&q<=5))].sort((a,b)=>a-b);
     const isShot=c=>!!c&&'GSM'.includes(c[0])&&c!=='GK',isGoal=c=>!!c&&c[0]==='G'&&c!=='GK';
-    const SAVES=new Set(['SA','SC','SF','SH','SX','ST','SP']),EXC=new Set(['EF','EC','PF','EN']);
+    const SAVES=new Set(['SA','SC','SF','SH','SX','ST','SP']),EXC=new Set(['EF','EC','PF','EN','SR','ES']);
     const cnt=(side,f)=>per.map(q=>E.filter(e=>e[1]===q&&e[3]===side&&f(e[5])).length);
     const ratioQ=(side,fn,fd)=>{const n=cnt(side,fn),d=cnt(side,fd);return n.map((x,i)=>d[i]?100*x/d[i]:null)};
     const ptsQ=side=>per.map(q=>Math.round(10*sum(E.filter(e=>e[1]===q),e=>{const c=D.codes[e[5]];if(!c)return 0;return(e[3]===side&&e[4]?c[1]:0)+(e[3]===1-side?c[2]:0)}))/10);
@@ -680,7 +689,7 @@ function renderAll(){const q=norm(findQ.trim());
     {k:'ed',h:'KK',t:'kiharcolt kiállítás',v:p=>p.ed||0},{k:'ex',h:'Kiá',t:'kiállítás',v:p=>p.ex||0},{k:'sv',h:'Védés',v:p=>p.sv||0},
     {k:'svp_',h:'Védés%',t:'kapusoknál',v:p=>p.gk?pct(p.sv||0,(p.sv||0)+(p.gc||0)):null,f:pc}],
     ALL.filter(p=>!q||norm(p.name+' '+LT[p.t].name).includes(q)),{state:allSort,onRow:p=>cmpToggle(p.key)})}
-function showCompare(){try{localStorage.setItem('vl-cmp2',JSON.stringify(slots))}catch(e){}
+function showCompare(){try{localStorage.setItem('vl-cmp2-'+L.meta.competition_id,JSON.stringify(slots))}catch(e){}
   const full=!slots.includes(null);
   $('#cTeam').innerHTML=LT.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('');$('#cTeam').value=cTi;
   $('#cTeam').onchange=()=>{cTi=+$('#cTeam').value;showCompare()};
@@ -737,7 +746,7 @@ function showCompare(){try{localStorage.setItem('vl-cmp2',JSON.stringify(slots))
 
 // ---- csapatváltás és útvonalak
 let cur=null,curTi=-1;
-function setTeam(ti){if(ti===curTi)return;curTi=ti;cTi=ti;try{localStorage.setItem('vl-team',String(LT[ti].id))}catch(e){}
+function setTeam(ti){if(ti===curTi)return;curTi=ti;cTi=ti;curGr=grOfTeam(ti);try{localStorage.setItem('vl-team-'+L.meta.competition_id,String(LT[ti].id))}catch(e){}
   charts.forEach((_,el)=>el._ro?.disconnect());charts.clear();
   $('#teamSel').value=ti;$('#navTeam').textContent=short(LT[ti].name);cur=boot(teamView(ti))}
 function route(){const h=location.hash.slice(1)||'szezon',v=h.split('-')[0],id=h.split('-').slice(1).join('-');
@@ -745,13 +754,19 @@ function route(){const h=location.hash.slice(1)||'szezon',v=h.split('-')[0],id=h
   if(v==='jatekos'&&id&&PT[id]!=null&&!GPl[id+'_'+curTi])setTeam(PT[id]);
   cur.route()}
 const go=h=>{if(location.hash==='#'+h)route();else location.hash=h};
+const compUrl=id=>INLINE?`../${id}_bajnoksag/kimutatas.html`:`../${id}/`;
+{const C=L.meta.comps||[],cats=[...new Set(C.map(c=>c.cat))];
+ if(C.length){$('#compSel').innerHTML=cats.map(cat=>`<optgroup label="${esc(cat)}">${C.filter(c=>c.cat===cat).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
+   $('#compSel').value=L.meta.competition_id;$('#compSel').onchange=()=>{location.href=compUrl($('#compSel').value)}}
+ else{$('#compSel').hidden=true;$('label[for=compSel]').hidden=true;$('#allComps').hidden=true}
+ $('#allComps').href=INLINE?'../index.html':'../';}
 $('#teamSel').innerHTML=LT.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('');
 $('#teamSel').onchange=()=>{setTeam(+$('#teamSel').value);const h=location.hash.slice(1);if(h.includes('-'))location.hash=h.split('-')[0];else route()};
 $('#cFind').oninput=e=>{findQ=e.target.value;renderAll()};
 addEventListener('hashchange',route);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>charts.forEach(f=>f()));
 new MutationObserver(()=>charts.forEach(f=>f())).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-let t0=L.meta.default_team||0;try{const sv=localStorage.getItem('vl-team');const k=LT.findIndex(t=>String(t.id)===sv);if(k>=0)t0=k}catch(e){}
+let t0=L.meta.default_team??STALL[0]?.i??0;try{const sv=localStorage.getItem('vl-team-'+L.meta.competition_id);const k=LT.findIndex(t=>String(t.id)===sv);if(k>=0)t0=k}catch(e){}
 if(!slots){const top=ALL.filter(p=>p.t===t0).sort((a,b)=>b.pts-a.pts);slots=[top[0]?.key||null,top[1]?.key||null,null,null]}
 setTeam(t0);
 $('#loading')?.remove();document.querySelectorAll('header,nav').forEach(e=>e.hidden=false);

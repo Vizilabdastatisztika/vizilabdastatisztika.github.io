@@ -5,10 +5,12 @@ Forrás: MVLSZ IVR nyilvános API (https://ivr.waterpolo.hu/api/public), ugyanaz
 amiből a waterpolo.hu adatbank és a PDF jegyzőkönyvek készülnek.
 
 Használat:
-    python vlstat.py --competition 2221 --team "MA-KA Szentes"
-    python vlstat.py --competition 2221 --team "MA-KA Szentes" --refresh   # cache újratöltése
+    python vlstat.py                          # az aktuális szezon összes bajnoksága
+    python vlstat.py --competition 2221 2219  # csak a megadott bajnokságok
+    python vlstat.py --refresh                # a meccsadatok újratöltése a cache helyett
 
-Kimenet: output/<bajnokság>_<csapat>/*.csv  (Excelben megnyitható, UTF-8 BOM, ';' elválasztó)
+Kimenet: output/index.html (nyitóoldal), output/<id>_bajnoksag/ (kimutatás + CSV),
+         output/<id>_<csapat>/ (a --team csapat CSV-i), output/site/ (webes változat)
 """
 import argparse
 import csv
@@ -31,12 +33,18 @@ OUT = ROOT / "output"
 
 
 # ----------------------------------------------------------------------------- letöltés
-def get_json(path: str):
+def get_json(path: str, tries: int = 3):
     req = urllib.request.Request(f"{API}/{path}", headers={"Accept": "application/json", "User-Agent": "vlstat/0.1"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    time.sleep(0.3)  # kíméljük a szervert
-    return data
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            time.sleep(0.3)  # kíméljük a szervert
+            return data
+        except Exception:
+            if k == tries - 1:
+                raise
+            time.sleep(5 * (k + 1))
 
 
 def cached(name: str, fetch, refresh: bool):
@@ -56,16 +64,45 @@ def team_brief(ct):
 def fetch_games(comp_id: int, refresh: bool):
     """A bajnokság összes meccse (a lista mindig frissül, hogy az új eredmények bekerüljenek)."""
     def f():
-        d = get_json(f"games?filter[competition_id]={comp_id}&per_page=500")
+        d = get_json(f"games?filter[competition_id]={comp_id}&per_page=500&include=competitionGroup")
         return [{
             "id": g["id"], "start": g["start_date_time"], "status": g["status"],
             "group_id": g["competition_group_id"],
+            "phase": (g.get("competitionPhase") or {}).get("name") or "",
+            "group": (g.get("competitionGroup") or {}).get("name") or "",
             "home": team_brief(g["homeCompetitionTeam"]), "away": team_brief(g["awayCompetitionTeam"]),
             "home_score": g["home_team_score"], "away_score": g["away_team_score"],
             "home_points": g["home_team_point"], "away_points": g["away_team_point"],
             "report_pdf": g["match_report_attachment_url"],
         } for g in d["data"]]
     return cached(f"games_{comp_id}.json", f, True)
+
+
+def fetch_competitions(season_id=None):
+    """Az aktuális (vagy megadott) szezon összes bajnoksága, az IVR sorrendjében."""
+    if season_id is None:
+        season_id = next(x["id"] for x in get_json("seasons?per_page=200")["data"] if x["is_actual"])
+    comps = get_json(f"competitions?filter[season_id]={season_id}&per_page=500")["data"]
+    return [{"id": c["id"], "name": c["name"], "sort": c["sort"], "gender": c["gender"]}
+            for c in sorted(comps, key=lambda c: (c["sort"], c["id"]))]
+
+
+def category(c):
+    """A nyitóoldal csoportosítása a bajnokság neve és IVR-sorrendje alapján."""
+    n, so = c["name"], c["sort"]
+    for prefix, label in (("Budapesti", "Regionális – Budapest"), ("Dél-Keleti", "Regionális – Dél-Kelet"),
+                          ("DVL", "Regionális – Dunántúl (DVL)"), ("Észak-Keleti", "Regionális – Észak-Kelet")):
+        if n.startswith(prefix):
+            return label
+    if so < 14 or so >= 9999999:
+        return "Felnőtt férfi"
+    if so < 100:
+        return "Országos utánpótlás – fiú"
+    if so < 103:
+        return "Felnőtt női"
+    if so < 200:
+        return "Országos utánpótlás – leány"
+    return "Egyéb"
 
 
 def fetch_game_detail(game_id: int, refresh: bool):
@@ -223,81 +260,119 @@ def write_csv(path: Path, header, rows):
 
 
 # ----------------------------------------------------------------------------- fő folyamat
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--competition", type=int, default=2221, help="IVR bajnokság-azonosító (2221 = Telekom Országos Fiú A1 Gyermek, 2026/27)")
-    ap.add_argument("--team", default="MA-KA Szentes", help="csapatnév a csapat-CSV-khez és a kimutatás alapértelmezett csapatához")
-    ap.add_argument("--refresh", action="store_true", help="a meccsadatok újratöltése a cache helyett")
-    a = ap.parse_args()
-
-    games = fetch_games(a.competition, a.refresh)
-    comp_name = cached(f"competition_{a.competition}.json",
-                       lambda: {"name": get_json(f"competitions/{a.competition}")["name"]}, False)["name"]
-    tkey = norm(a.team)
-    team_games = [g for g in games if tkey in norm(g["home"]["name"]) or tkey in norm(g["away"]["name"])]
-    if not team_games:
-        sys.exit(f"Nincs '{a.team}' nevű csapat a {a.competition} bajnokságban.")
-    side0 = team_games[0]["home"] if tkey in norm(team_games[0]["home"]["name"]) else team_games[0]["away"]
-    team_id, team_name = side0["id"], side0["name"]
-
-    # --- a bajnokság összes lejátszott meccse (a kimutatás minden csapatot tartalmaz)
+def process_competition(comp, games, team, refresh, comps_meta):
+    """Egy bajnokság összes lezárt meccse: számítás, validálás, CSV-k, kimutatás. Visszaad: összefoglaló dict."""
+    cid, comp_name = comp["id"], comp["name"]
     done = sorted((g for g in games if g["status"] == "completed"), key=lambda g: (g["start"] or "", g["id"]))
-    skipped = Counter(g["status"] for g in games if g["status"] != "completed")
-    print(f"{comp_name}: {len(games)} meccs, ebből {len(done)} lezárt"
-          + (f" (kihagyva: {dict(skipped)})" if skipped else ""))
-    league, total_diffs, all_unknown = [], [], Counter()
+    league, total_diffs, all_unknown, failed = [], [], Counter(), []
     for n, g in enumerate(done, 1):
-        d = fetch_game_detail(g["id"], a.refresh)
-        comp, unknown = compute_game(d)
+        try:
+            d = fetch_game_detail(g["id"], refresh)
+        except Exception as e:  # egy hibás meccs ne állítsa le az egészet
+            failed.append(g["id"])
+            print(f"  FIGYELEM: a {g['id']} meccs nem tölthető le ({e}), kimarad.")
+            continue
+        comp_stats, unknown = compute_game(d)
         all_unknown.update(unknown)
-        total_diffs += [(g["id"],) + x for x in validate(d, comp)]
+        total_diffs += [(g["id"],) + x for x in validate(d, comp_stats)]
         tev, quarters = team_events(d)
-        league.append((g, d, comp, tev, quarters))
-        if n % 20 == 0:
-            print(f"  {n}/{len(done)} meccs feldolgozva")
-
-    write_team_csv(OUT / f"{a.competition}_{norm(team_name)}", team_id, team_name,
-                   [b for b in league if team_id in (b[0]["home"]["id"], b[0]["away"]["id"])])
-
-    # --- bajnoksági játékos-összesítő (minden csapat)
-    lg_dir = OUT / f"{a.competition}_bajnoksag"
-    lg_dir.mkdir(parents=True, exist_ok=True)
+        league.append((g, d, comp_stats, tev, quarters))
+        if n % 50 == 0:
+            print(f"  {n}/{len(done)} meccs")
+    if not league:
+        return None
     tnames = {}
     for g in games:
         tnames[g["home"]["id"]] = g["home"]["name"]; tnames[g["away"]["id"]] = g["away"]["name"]
-    season, names, gk_cnt = defaultdict(Counter), {}, Counter()
-    for g, d, comp, tev, quarters in league:
+    lg_dir = OUT / f"{cid}_bajnoksag"
+    lg_dir.mkdir(parents=True, exist_ok=True)
+
+    # a megadott csapat részletes CSV-i, ha szerepel ebben a bajnokságban
+    team_id = None
+    tkey = norm(team) if team else ""
+    if tkey:
+        hit = next((t for t in tnames if tkey in norm(tnames[t])), None)
+        if hit is not None:
+            team_id = hit
+            tdir = OUT / f"{cid}_{norm(tnames[hit])}"
+            write_team_csv(tdir, hit, tnames[hit], [b for b in league if hit in (b[0]["home"]["id"], b[0]["away"]["id"])])
+            (tdir / "kimutatas.html").write_text(
+                f'<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../{lg_dir.name}/kimutatas.html">'
+                f'<title>Átirányítás</title><a href="../{lg_dir.name}/kimutatas.html">Tovább a kimutatásra</a>', encoding="utf-8")
+
+    # bajnoksági játékos-összesítő
+    season, names = defaultdict(Counter), {}
+    for g, d, cs, tev, quarters in league:
         for p in d["players"]:
             if p["played"]:
                 key = (p["player_id"], p["team_id"])
                 names[key] = p["name"]
                 season[key]["games"] += 1
-                season[key].update(comp.get(p["player_id"], Counter()))
-    rows = []
-    for (pid, tid), s in season.items():
-        rows.append([tnames.get(tid, ""), names[(pid, tid)], s["games"], round(s["points"], 2), round(s["points"] / s["games"], 2),
-                     pct(s["goals"], s["shots"]), pct(s["saves"], s["saves"] + s["goals_conceded"])] + [s[f] for f in PLAYER_FIELDS])
+                season[key].update(cs.get(p["player_id"], Counter()))
+    rows = [[tnames.get(tid, ""), names[(pid, tid)], s["games"], round(s["points"], 2), round(s["points"] / s["games"], 2),
+             pct(s["goals"], s["shots"]), pct(s["saves"], s["saves"] + s["goals_conceded"])] + [s[f] for f in PLAYER_FIELDS]
+            for (pid, tid), s in season.items()]
     rows.sort(key=lambda r: -r[3])
     write_csv(lg_dir / "jatekosok_szezon.csv", ["Csapat", "Név", "Meccs", "Pont", "Pont/meccs", "Lövés %", "Védés %"]
               + [HU[f] for f in PLAYER_FIELDS], rows)
-
-    bad_games = sorted({x[0] for x in total_diffs})
     write_csv(lg_dir / "validalas.csv", ["Meccs", "Játékos", "Mező", "Számolt", "Hivatalos"], total_diffs)
-    print(f"\nÖsszevetés az IVR hivatalos meccsstatisztikájával: {len(league)} meccsből {len(league) - len(bad_games)} teljesen egyezik.")
-    if bad_games:
-        print(f"  {len(bad_games)} meccsen összesen {len(total_diffs)} mező tér el (részletek: {lg_dir / 'validalas.csv'}).")
-        print("  Ezek az IVR összesítő táblája és az eseménylista közötti ellentmondások (pl. másik játékoshoz írt esemény).")
-        print("  A kimutatás az eseménylistából számol; ellenőrzött esetben az eseménylista egyezett a PDF jegyzőkönyvvel.")
+    html, size = dashboard.build_league(lg_dir, cid, comp_name, team_id, tnames, league, comps_meta)
+    bad = len({x[0] for x in total_diffs})
+    print(f"  {len(league)} meccs, {len(tnames)} csapat; IVR-egyezés: {len(league) - bad}/{len(league)} meccs"
+          + (f", {len(total_diffs)} eltérő mező" if total_diffs else "") + f"; {size // 1024} KB")
     if all_unknown:
-        print("FIGYELEM, ismeretlen eseménykódok (nem számoltuk):", dict(all_unknown))
-    html, size = dashboard.build_league(lg_dir, a.competition, comp_name, team_id, tnames, league)
-    # a régi csapat-mappás kimutatás helyén átirányítás a bajnoksági kimutatásra
-    tdir = OUT / f"{a.competition}_{norm(team_name)}"
-    (tdir / "kimutatas.html").write_text(
-        f'<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../{lg_dir.name}/kimutatas.html">'
-        f'<title>Átirányítás</title><a href="../{lg_dir.name}/kimutatas.html">Tovább a kimutatásra</a>', encoding="utf-8")
-    print(f"\nKimutatás: {html}  ({size // 1024} KB adat)")
-    print(f"Csapat-CSV-k: {tdir}")
+        print("  FIGYELEM, ismeretlen eseménykódok (nem számoltuk):", dict(all_unknown))
+    return {"id": cid, "name": comp_name, "cat": category(comp), "games": len(league), "teams": len(tnames),
+            "diff_games": bad, "diffs": len(total_diffs), "failed": failed, "unknown": dict(all_unknown)}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--competition", type=int, nargs="*", default=[],
+                    help="IVR bajnokság-azonosító(k), pl. 2221 (Telekom Országos Fiú A1 Gyermek). Ha nincs megadva: az aktuális szezon összes bajnoksága.")
+    ap.add_argument("--season", type=int, help="IVR szezon-azonosító (alapértelmezés: az aktuális szezon)")
+    ap.add_argument("--team", default="MA-KA Szentes", help="csapatnév: ahol szerepel, ott elkészülnek a csapat CSV-i, és a kimutatás vele nyílik meg")
+    ap.add_argument("--refresh", action="store_true", help="a meccsadatok újratöltése a cache helyett")
+    a = ap.parse_args()
+
+    all_comps = fetch_competitions(a.season)
+    if a.competition:
+        known = {c["id"]: c for c in all_comps}
+        comps = [known.get(i) or {"id": i, "sort": 0, "gender": "",
+                                  "name": get_json(f"competitions/{i}")["name"]} for i in a.competition]
+    else:
+        comps = all_comps
+    # első kör: meccslisták, hogy a kimutatások bajnokságválasztója előre ismerje a teljes listát
+    lists = {}
+    for c in comps:
+        lists[c["id"]] = fetch_games(c["id"], a.refresh)
+    active = [c for c in comps if any(g["status"] == "completed" for g in lists[c["id"]])]
+    print(f"{len(comps)} bajnokság, ebből {len(active)}-ban van lejátszott meccs.")
+    comps_meta = [{"id": c["id"], "name": c["name"], "cat": category(c)} for c in active]
+
+    infos = []
+    for k, c in enumerate(active, 1):
+        print(f"\n[{k}/{len(active)}] {c['name']} ({c['id']})")
+        info = process_competition(c, lists[c["id"]], a.team, a.refresh, comps_meta)
+        if info:
+            infos.append(info)
+
+    site = dashboard.build_site(OUT, infos)
+    print(f"\nKész: {len(infos)} bajnokság, {sum(i['games'] for i in infos)} meccs.")
+    tot_bad = sum(i["diff_games"] for i in infos)
+    print(f"Összevetés az IVR hivatalos meccsstatisztikájával: {sum(i['games'] for i in infos) - tot_bad} meccs teljesen egyezik, "
+          f"{tot_bad} meccsen van eltérés (bajnokságonként: output/<id>_bajnoksag/validalas.csv).")
+    print("  Ezek az IVR összesítő táblája és az eseménylista közötti ellentmondások; a kimutatás az eseménylistából számol.")
+    failed = [g for i in infos for g in i["failed"]]
+    if failed:
+        print(f"FIGYELEM: {len(failed)} meccs letöltése nem sikerült, kimaradt: {failed[:20]}")
+    unknown = Counter()
+    for i in infos:
+        unknown.update(i["unknown"])
+    if unknown:
+        print("FIGYELEM, ismeretlen eseménykódok:", dict(unknown))
+    print(f"Nyitóoldal: {OUT / 'index.html'}")
+    print(f"Webes változat (GitHub Pages): {site}")
 
 
 def write_team_csv(outdir, team_id, team_name, bundle):
@@ -311,7 +386,7 @@ def write_team_csv(outdir, team_id, team_name, bundle):
         opp = g["away"] if home else g["home"]
         gf, ga = (g["home_score"], g["away_score"]) if home else (g["away_score"], g["home_score"])
         res = "GY" if gf > ga else ("V" if gf < ga else "D")
-        date = g["start"][:10]
+        date = (g["start"] or "")[:10]
         periods = sorted({p for q in quarters.values() for p in q} | {1, 2, 3, 4})
         qstr = ", ".join(("ötösök " if p == 5 else "") + f"{quarters[team_id][p]}-{quarters[opp['id']][p]}" for p in periods)
         match_rows.append([date, g["id"], "hazai" if home else "vendég", opp["name"], gf, ga, res, qstr, g["report_pdf"] or ""])

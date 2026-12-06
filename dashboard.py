@@ -49,17 +49,23 @@ def point_parts(detail):
     return {pid: {k: round(v, 2) for k, v in c.items() if abs(v) > 1e-9} for pid, c in parts.items()}
 
 
-def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id: int, tnames: dict, bundle):
+def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id, tnames: dict, bundle, comps=None):
     """Bajnoksági adatcsomag: minden csapat, minden meccs, minden játékos. A böngésző csapatonként nézi."""
     tids = sorted(tnames, key=lambda t: tnames[t])
     ti = {t: i for i, t in enumerate(tids)}
     games, rows, events, names = [], [], [], {}
+    # szakasz/csoport (pl. „Alapszakasz – Észak-kelet”), az első meccsük időrendjében
+    gkey = lambda g: " – ".join(x for x in (g.get("phase"), g.get("group")) if x) or "Bajnokság"
+    groups = []
+    for g, *_ in sorted(bundle, key=lambda b: (b[0]["start"] or "", b[0]["id"])):
+        if gkey(g) not in groups:
+            groups.append(gkey(g))
     for gi, (g, d, comp, tev, quarters) in enumerate(bundle):
         h, a = g["home"]["id"], g["away"]["id"]
         periods = sorted({p for q in quarters.values() for p in q} | {1, 2, 3, 4})
-        plen = max((e["sec"] or 0) for e in d["events"] if (e["period"] or 0) <= 4) or 480
+        plen = max(((e["sec"] or 0) for e in d["events"] if (e["period"] or 0) <= 4), default=0) or 480
         games.append({
-            "id": g["id"], "date": (g["start"] or "")[:10], "h": ti[h], "a": ti[a],
+            "id": g["id"], "date": (g["start"] or "")[:10], "h": ti[h], "a": ti[a], "gr": groups.index(gkey(g)),
             "hs": g["home_score"], "as": g["away_score"], "hp": g.get("home_points"), "ap": g.get("away_points"),
             "q": [[quarters[h][p], quarters[a][p]] for p in periods], "plen": plen, "pdf": g["report_pdf"],
             "tev": [{k: tev[h][k] for k in TEAM_FIELDS}, {k: tev[a][k] for k in TEAM_FIELDS}],
@@ -74,10 +80,14 @@ def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id: in
             row.update({k: s[f] for k, f in F.items() if s[f]})
             rows.append(row)
         for e in sorted(d["events"], key=lambda e: (e["period"] or 0, -(e["sec"] or 0), e["id"])):
-            hs, as_ = (int(x) for x in e["score"].split("-"))
+            try:
+                hs, as_ = (int(x) for x in e["score"].split("-"))
+            except ValueError:
+                hs = as_ = 0
             events.append([gi, e["period"], e["sec"], ti.get(e["team_id"], -1), e["player_id"] or 0, e["code"], hs, as_])
     data = {
-        "meta": {"competition_id": comp_id, "competition": comp_name, "default_team": ti.get(default_team_id, 0),
+        "meta": {"competition_id": comp_id, "competition": comp_name, "default_team": ti.get(default_team_id),
+                 "groups": groups, "comps": comps or [],
                  "generated": datetime.now().strftime("%Y-%m-%d %H:%M"), "source": "MVLSZ IVR (ivr.waterpolo.hu) eseménylisták"},
         "teams": [{"id": t, "name": tnames[t]} for t in tids],
         "games": games, "rows": rows, "events": events,
@@ -93,3 +103,56 @@ def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id: in
     (web / "index.html").write_text(tpl, encoding="utf-8")
     (web / "data.json").write_text(js, encoding="utf-8")
     return outdir / "kimutatas.html", len(js)
+
+
+PAGE_CSS = """:root{color-scheme:light dark;--bg:light-dark(#fff,#11181d);--ink:light-dark(#14202a,#e8eef2);--ink2:light-dark(#5b6873,#9aa8b3);
+--rule:light-dark(#dfe5e9,#2a3740);--panel:light-dark(#f3f6f8,#18222a);--pool:light-dark(#0a3550,#0a2638);--own:light-dark(#257de0,#338ced)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;margin:0;line-height:1.1}h1{font-size:clamp(32px,4.4vw,50px)}h2{font-size:24px;margin:36px 0 10px}
+header{background:var(--pool);color:#eaf4fa;padding:40px max(4vw,16px) 28px}header p{color:#a9c6d8;max-width:70ch;margin:10px 0 0}
+main{padding:8px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}header>div{max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+a.c{display:block;text-decoration:none;color:inherit;background:var(--panel);border-radius:8px;padding:12px 14px;border-left:4px solid var(--own)}
+a.c:hover{outline:2px solid var(--own)}a.c b{display:block;font-weight:600}a.c span{color:var(--ink2);font-size:14px}
+footer{color:var(--ink2);font-size:14px;padding:20px max(4vw,16px);border-top:1px solid var(--rule)}"""
+
+
+def index_page(infos, href, generated):
+    """Nyitóoldal: a bajnokságok listája kategóriánként."""
+    from html import escape as e
+    cats = []
+    for i in infos:
+        if i["cat"] not in cats:
+            cats.append(i["cat"])
+    body = "".join(
+        f'<h2>{e(c)}</h2><div class="grid">' + "".join(
+            f'<a class="c" href="{e(href(i["id"]))}"><b>{e(i["name"])}</b><span>{i["games"]} lejátszott meccs · {i["teams"]} csapat</span></a>'
+            for i in infos if i["cat"] == c) + "</div>" for c in cats)
+    return f"""<!DOCTYPE html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Vízilabda statisztika – bajnokságok</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>{PAGE_CSS}</style></head><body>
+<header><div><h1>Vízilabda statisztika</h1><p>{len(infos)} bajnokság, {sum(i["games"] for i in infos)} lejátszott meccs a szezonban. Válassz bajnokságot: csapatonként, meccsenként és játékosonként minden mutató, összehasonlítással.</p></div></header>
+<main>{body}</main>
+<footer>Forrás: MVLSZ IVR (ivr.waterpolo.hu) eseménylisták. Generálva: {e(generated)}.</footer></body></html>"""
+
+
+def build_site(out: Path, infos):
+    """output/index.html (helyi nyitóoldal) és output/site/ (webes változat: /<id>/index.html + data.json)."""
+    import shutil
+    gen = datetime.now().strftime("%Y-%m-%d %H:%M")
+    (out / "index.html").write_text(index_page(infos, lambda i: f"{i}_bajnoksag/kimutatas.html", gen), encoding="utf-8")
+    site = out / "site"
+    if site.exists():
+        shutil.rmtree(site)
+    site.mkdir(parents=True)
+    for i in infos:
+        src = out / f"{i['id']}_bajnoksag" / "web"
+        dst = site / str(i["id"])
+        dst.mkdir()
+        for f in ("index.html", "data.json"):
+            shutil.copy2(src / f, dst / f)
+    (site / "index.html").write_text(index_page(infos, lambda i: f"{i}/", gen), encoding="utf-8")
+    (site / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    return site

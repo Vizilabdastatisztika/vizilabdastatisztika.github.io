@@ -41,7 +41,7 @@ A súlyokat a hivatalos pontértékekből fejtettük vissza lineáris regresszi�
 | Támadóhiba (TF) | **−0,2** |
 | Kiállítás 20 mp mezőnyből vagy centerből (EF/EC) | **−0,3** |
 | Büntetőt okozó hiba (PF) | **−0,5** |
-| Cserés kiállítás piros lappal, durvaság (SR)* | **−1,5** |
+| Cserés kiállítás (ES), illetve cserés kiállítás piros lappal (SR), durvaság* | **−1,5** |
 | Kiállítás 4 percre, brutalitás (EN)* | **−2,5** |
 
 ### Kapus
@@ -76,7 +76,7 @@ Blokk (BR), megnyert sprint / „labdaelhozás” (CS), sarokdobás (CT), labdab
 | Lövés | összes gól + összes kivédett (S*) + összes kihagyott (M*) |
 | Kihagyott lövés (`missed_shots`) | MA+MC+MF+MX+MH+MT (**a kihagyott büntető nem tartozik ide**) |
 | Akció / center / szabaddobás / ziccer / előny / hátrány / büntető lövés | a megfelelő G* + S* + M* kód |
-| Kiállítás | EF+EC+PF+EN+SR |
+| Kiállítás | EF+EC+PF+EN+SR+ES |
 | Kiharcolt kiállítás / büntető | ER / PR |
 | Gólpassz, labdaszerzés, blokk, támadóhiba | AS, TA, BR, TF |
 | Kapus védés / kapott gól | S* illetve G* események, ahol a kapus az esemény `game_goal_keeper_id`-ja |
@@ -87,7 +87,7 @@ Blokk (BR), megnyert sprint / „labdaelhozás” (CS), sarokdobás (CT), labdab
 |---|---|
 | Sarokdobást hozó lövés | A sarokdobás előtti utolsó lövés ugyanattól a csapattól, ugyanabban a negyedben. Csak kivédett vagy kihagyott lövés számít, büntető nem. Egy lövés egyszer számít. |
 | Lövés / gól időkérés után (és ezek emberelőnyös változata) | Az időkérés utáni első érdemi esemény a kérő csapat lövése. Kapuscsere, gólpassz, sarokdobás, negyedvége és a saját labdabirtoklás nem szakítja meg; minden más (pl. labdavesztés, kiállítás) igen. |
-| Kipontozódás | Legalább 3 személyi hiba a meccsen (EF+EC+PF+EN+SR) |
+| Kipontozódás | Legalább 3 személyi hiba a meccsen (EF+EC+PF+EN+SR+ES) |
 
 ### Csapatszintű események (nincs hozzájuk játékos)
 Időkérés (TO), kiharcolt sarokdobás (CT), labdabirtoklás-váltás (PS), sárga lap a kispadnak (YC), kapuscsere (GK). Ezek a csapatstatisztikában szerepelnek. A negyedenkénti eredményt a gólesemények negyedéből számoljuk.
@@ -102,5 +102,5 @@ Apró eltérés az IVR-ben: a hivatalos `saved_man_down_shots` mező a vizsgált
 2. **A PDF jegyzőkönyv egymagában nem elég** a pontszámhoz. Csak a gólok és a személyi hibák ellenőrzésére jó.
 3. **Személyes adatok.** Az IVR API a játékosoknál (kiskorúak!) e-mailt, születési adatot, orvosi alkalmassági adatot is visszaad. A rendszer ezeket **nem menti**: csak nevet, sapkaszámot és azonosítót tárol.
 4. **Az IVR összesítő táblája néha ellentmond a saját eseménylistájának.** A teljes bajnokságon (109 meccs) 89 meccsen minden mező egyezik, 20 meccsen összesen 81 mező tér el (`validalas.csv`). Ellenőrzött példa: a 312053-as meccsen a hivatalos tábla egy szabaddobásgólt az ellenfél azonos sapkaszámú játékosához írt, az eseménylista és a PDF jegyzőkönyv viszont egyezik egymással. A rendszer ezért az eseménylistából számol. Néhány eltérés a levezetett mezők (sarokdobást hozó lövés, időkérés utáni lövés) ritka határeseteiből jön.
-5. **A bajnoki tabella számolt, nem hivatalos.** Az IVR nem ad tabellapontot a meccsekhez, ezért a kimutatás a meccseredményekből számol: győzelem 3, ötösdobásos győzelem 2, ötösdobásos vereség 1, vereség 0 pont. A gólarányban csak a rendes játékidő gólja szerepel. Ha a versenykiírás más pontozást ír elő, a sorrend eltérhet a hivatalostól.
+5. **A tabella számolt, nem hivatalos.** Az IVR nem ad tabellapontot a meccsekhez (a `home_team_point` mező minden bajnokságban üres), ezért a kimutatás a meccseredményekből számol, **szakaszonként és csoportonként külön** (az IVR `competitionPhase` és `competitionGroup` adata szerint): győzelem 3, ötösdobásos győzelem 2, ötösdobásos vereség 1, vereség 0 pont. A gólarányban csak a rendes játékidő gólja szerepel. Az egyik szakaszból a másikba átvitt pontokat nem számolja, és ha a versenykiírás más pontozást ír elő, a sorrend eltérhet a hivatalostól. Kupa-párosításoknál a „tabella” csak a két csapat mérlegét mutatja.
 6. A meccsadat a lezárás után is változhat (pl. `reopened` státusz). Ezért a `--refresh` kapcsolóval időnként újra kell tölteni.
