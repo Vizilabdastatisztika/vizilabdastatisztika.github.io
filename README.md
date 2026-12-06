@@ -61,7 +61,7 @@ A program minden meccsnél összeveti a saját számítását az IVR hivatalos s
 
 A `.github/workflows/frissites.yml` minden nap 04:00 UTC-kor (és minden `main`-re pusholáskor) lefuttatja a `vlstat.py`-t a GitHub szerverén, és a kimutatást közzéteszi:
 
-**https://langizolihma.github.io/Vizilabda_statisztika/**
+**https://vizilabdastatisztika.github.io/Stat/**
 
 - Kézi indítás: a repó **Actions** fülén → „Kimutatás frissítése” → **Run workflow**.
 - Mindig az IVR szerint aktuális szezon összes bajnokságát dolgozza fel; az alapértelmezett csapat a workflow `env` részében állítható (`TEAM`).
