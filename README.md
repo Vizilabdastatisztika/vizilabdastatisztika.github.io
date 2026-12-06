@@ -20,7 +20,7 @@ python vlstat.py --refresh                    # a már letöltött meccsek újra
 
 A program minden bajnokság **összes lezárt meccsét** feldolgozza.
 
-- `output/index.html`: **nyitóoldal**, a bajnokságok listája kategóriánként (felnőtt férfi, felnőtt női, országos utánpótlás fiú/leány, regionális).
+- `output/index.html`: **nyitóoldal**, a bajnokságok jegyzéke kategóriánként, keresővel: egy csapat nevére minden bajnokságot megmutat, amelyben szerepel.
 - `output/site/`: a teljes webes változat (ezt teszi közzé a GitHub Pages).
 
 ### `output/<bajnokság-id>_bajnoksag/` – bajnokságonként
@@ -45,13 +45,15 @@ A program minden bajnokság **összes lezárt meccsét** feldolgozza.
 
 ### A kimutatás
 
-- **Bajnokság- és csapatválasztó** a fejlécben: bármelyik bajnokság és csapat nézhető, a választást a böngésző bajnokságonként megjegyzi.
-- **Szezon:** tabella szakaszonként és csoportonként (pl. „Alapszakasz – Észak-kelet”, „Negyeddöntők – 1. párosítás”), a meccseredményekből számolva, utolsó 5 meccs formájával; sorra kattintva csapatot vált, a kiválasztott csapat mutatói meccsről meccsre, negyedek, fejlődés, játékosrangsor.
-- **Meccs:** meccsválasztó, eredmény alakulása, csapat-összevetés, minden mutató negyedenként és játékosonként, eseménynapló.
-- **Játékos:** csempék és minden mutató meccsről meccsre; gombbal hozzáadható az összehasonlításhoz.
+- **Választás:** a bajnokság a jobb felső sarokban, a csapat, a meccs és a játékos a saját címére kattintva váltható. A csapatválasztást a böngésző bajnokságonként megjegyzi; `#csapat-<id>` végű linkkel közvetlenül is megnyitható egy csapat.
+- **Medence:** minden nézet tetején a legfontosabb ábra. Csapatnál minden meccs egy kapszula: a sárga vége a lőtt, a fehér karikás vége a kapott gól, tehát ha a sárga van felül, az győzelem. Meccsen az előny alakulása gólról gólra, játékosnál a pont meccsenként.
+- **Lövéstérkép:** lövések és gólok helyzet szerint (akció, center, emberelőny, büntető…). A helyek jelképesek, mert az IVR csak a lövés típusát rögzíti, a helyét nem.
+- **Csapat:** tabella szakaszonként és csoportonként (pl. „Alapszakasz – Észak-kelet”, „Negyeddöntők – 1. párosítás”), a meccseredményekből számolva, utolsó 5 meccs formájával; sorra kattintva csapatot vált. Meccslista; 19 csapatmutató az ellenfelekhez és a bajnoki mezőnyhöz mérve (egy sorra kattintva meccsről meccsre és játékosonként), negyedek, fejlődés, játékostábla.
+- **Meccs:** negyedenkénti eredmény, az előny alakulása, a két csapat számai (egy sorra kattintva negyedenként és játékosonként, a szezonátlaghoz mérve), játékostábla, eseménynapló.
+- **Játékos:** pont és minden mutató meccsről meccsre, helyezés a csapatban és a bajnokságban; gombbal hozzáadható az összehasonlításhoz.
 - **Összehasonlítás:** legfeljebb 4 játékos a bajnokság **bármelyik csapatából** (csapat + játékos választóval, vagy kereséssel a bajnokság teljes játékoslistájában). A meccsek a játékos csapatának sorszáma szerint (1., 2., 3. meccs…) kerülnek egymás mellé; a tooltip mutatja az ellenfelet és a dátumot.
 
-A kimutatás sablonja a `dashboard_template.html`, az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
+A kimutatás sablonja a `dashboard_template.html`, a nyitóoldalé az `index_template.html`, a fejlécek mozgó vize a `pool.js` (mindkét sablonba beépül), az adatcsomagot a `dashboard.py` készíti. Minden futtatás újragenerálja.
 
 A CSV-k Excelben közvetlenül megnyithatók (`;` elválasztó, UTF-8).
 

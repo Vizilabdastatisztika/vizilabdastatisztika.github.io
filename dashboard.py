@@ -1,7 +1,7 @@
 """
 Böngészős kimutatás generálása: adatcsomag (JSON) + önálló HTML.
 
-A sablon: dashboard_template.html. Az adatcsomag a teljes bajnokságot tartalmazza (minden csapat, meccs,
+A sablon: dashboard_template.html (nyitóoldal: index_template.html). Az adatcsomag a teljes bajnokságot tartalmazza (minden csapat, meccs,
 játékos, esemény); a böngészőben csapatválasztóval lehet csapatot váltani. A generált fájlok:
   output/<…>/kimutatas.html      – adatokkal együtt, dupla kattintással megnyitható
   output/<…>/web/index.html      – ugyanaz a sablon, az adatot a mellette lévő data.json-ból tölti
@@ -15,6 +15,12 @@ from pathlib import Path
 from rules import EVENTS, HU, PLAYER_FIELDS, PT_BUCKET, PT_BUCKET_GK, TEAM_FIELDS
 
 TEMPLATE = Path(__file__).resolve().parent / "dashboard_template.html"
+INDEX_TEMPLATE = TEMPLATE.with_name("index_template.html")
+POOL_JS = TEMPLATE.with_name("pool.js")  # a fejléc vize, mindkét sablonba bekerül
+
+
+def read_template(path: Path) -> str:
+    return path.read_text(encoding="utf-8").replace("/*__POOL_JS__*/", POOL_JS.read_text(encoding="utf-8"))
 
 # A kimutatásba kerülő játékosmezők (rövid kulcs -> rules mező). A kulcsok rövidek, hogy a fájl kicsi maradjon.
 F = {
@@ -95,7 +101,7 @@ def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id, tn
         "codes": {c: [r[0], r[2], r[4]] for c, r in EVENTS.items()},
     }
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    tpl = TEMPLATE.read_text(encoding="utf-8")
+    tpl = read_template(TEMPLATE)
     outdir.mkdir(parents=True, exist_ok=True)
     (outdir / "kimutatas.html").write_text(tpl.replace("/*__DATA__*/null", js.replace("</", "<\\/")), encoding="utf-8")
     web = outdir / "web"
@@ -105,43 +111,40 @@ def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id, tn
     return outdir / "kimutatas.html", len(js)
 
 
-PAGE_CSS = """:root{color-scheme:light dark;--bg:light-dark(#fff,#11181d);--ink:light-dark(#14202a,#e8eef2);--ink2:light-dark(#5b6873,#9aa8b3);
---rule:light-dark(#dfe5e9,#2a3740);--panel:light-dark(#f3f6f8,#18222a);--pool:light-dark(#0a3550,#0a2638);--own:light-dark(#257de0,#338ced)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
-h1,h2{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;margin:0;line-height:1.1}h1{font-size:clamp(32px,4.4vw,50px)}h2{font-size:24px;margin:36px 0 10px}
-header{background:var(--pool);color:#eaf4fa;padding:40px max(4vw,16px) 28px}header p{color:#a9c6d8;max-width:70ch;margin:10px 0 0}
-main{padding:8px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}header>div{max-width:1240px;margin:0 auto}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
-a.c{display:block;text-decoration:none;color:inherit;background:var(--panel);border-radius:8px;padding:12px 14px;border-left:4px solid var(--own)}
-a.c:hover{outline:2px solid var(--own)}a.c b{display:block;font-weight:600}a.c span{color:var(--ink2);font-size:14px}
-footer{color:var(--ink2);font-size:14px;padding:20px max(4vw,16px);border-top:1px solid var(--rule)}"""
+MONTHS = ("jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec.")
+CAT_ORDER = ("Felnőtt", "Országos", "Regionális")
+
+
+def hu_day(iso):
+    """'2026-12-06' -> 'dec. 6.'"""
+    return f"{MONTHS[int(iso[5:7]) - 1]} {int(iso[8:10])}." if iso else ""
 
 
 def index_page(infos, href, generated):
-    """Nyitóoldal: a bajnokságok listája kategóriánként."""
+    """Nyitóoldal (index_template.html): a bajnokságok jegyzéke kategóriánként, csapatkeresővel."""
     from html import escape as e
-    cats = []
-    for i in infos:
-        if i["cat"] not in cats:
-            cats.append(i["cat"])
-    body = "".join(
-        f'<h2>{e(c)}</h2><div class="grid">' + "".join(
-            f'<a class="c" href="{e(href(i["id"]))}"><b>{e(i["name"])}</b><span>{i["games"]} lejátszott meccs · {i["teams"]} csapat</span></a>'
-            for i in infos if i["cat"] == c) + "</div>" for c in cats)
-    return f"""<!DOCTYPE html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><title>Vízilabda statisztika – bajnokságok</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<style>{PAGE_CSS}</style></head><body>
-<header><div><h1>Vízilabda statisztika</h1><p>{len(infos)} bajnokság, {sum(i["games"] for i in infos)} lejátszott meccs a szezonban. Válassz bajnokságot: csapatonként, meccsenként és játékosonként minden mutató, összehasonlítással.</p></div></header>
-<main>{body}</main>
-<footer>Forrás: MVLSZ IVR (ivr.waterpolo.hu) eseménylisták. Generálva: {e(generated)}.</footer></body></html>"""
+    cats = list(dict.fromkeys(i["cat"] for i in infos))
+    cats.sort(key=lambda c: next((k for k, x in enumerate(CAT_ORDER) if c.startswith(x)), len(CAT_ORDER)))
+    body = "\n".join(
+        f"<section><h2>{e(c)}</h2><ul>" + "".join(
+            f'<li data-id="{i["id"]}"><a href="{e(href(i["id"]))}"><b>{e(i["name"].strip(" ,"))}</b><span>{i["teams"]} csapat</span>'
+            f'<span>{i["games"]} meccs</span><span>{e(hu_day(i.get("last")))}</span></a></li>'
+            for i in infos if i["cat"] == c) + "</ul></section>" for c in cats)
+    foot = (f"{len(infos)} bajnokság, {sum(i['games'] for i in infos)} lejátszott meccs; a dátum az utolsó meccs napja. "
+            f"Forrás: MVLSZ IVR (ivr.waterpolo.hu) eseménylisták. Frissítve: {generated[:4]}. {hu_day(generated)} {generated[11:]}")
+    teams = json.dumps({i["id"]: i.get("team_list", []) for i in infos}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return (read_template(INDEX_TEMPLATE).replace("<!--__LIST__-->", body)
+            .replace("<!--__FOOT__-->", e(foot)).replace("/*__TEAMS__*/{}", teams))
 
 
 def build_site(out: Path, infos):
     """output/index.html (helyi nyitóoldal) és output/site/ (webes változat: /<id>/index.html + data.json)."""
     import shutil
     gen = datetime.now().strftime("%Y-%m-%d %H:%M")
+    for i in infos:  # a nyitóoldal csapatkeresőjéhez és az utolsó játéknaphoz
+        d = json.loads((out / f"{i['id']}_bajnoksag" / "web" / "data.json").read_text(encoding="utf-8"))
+        i["team_list"] = [[t["id"], t["name"].strip()] for t in d["teams"]]
+        i["last"] = max((g["date"] for g in d["games"]), default="")
     (out / "index.html").write_text(index_page(infos, lambda i: f"{i}_bajnoksag/kimutatas.html", gen), encoding="utf-8")
     site = out / "site"
     if site.exists():

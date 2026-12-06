@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Vízilabda statisztika</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 22C2 10 8 4 16 4s14 6 13 18c0 2-1 3-3 3H6c-2 0-3-1-3-3z' fill='%230b49d6'/%3E%3Ccircle cx='19' cy='21' r='7' fill='%23ffd60a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Unbounded:wght@400..800&display=swap" rel="stylesheet">
+<style>
+/* A színek és a betűk megegyeznek a dashboard_template.html arculatával. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a1220);--ink:light-dark(#0a1730,#e6edf8);--ink2:light-dark(#55627a,#98a6bf);
+--rule:light-dark(#e4e9f1,#1e2a3f);--panel:light-dark(#f1f5fb,#111c2e);--own:light-dark(#0b49d6,#4d86ff);--ball:#ffd60a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}
+h1,h2{font-family:Unbounded,Archivo,sans-serif}
+.wrap{width:calc(100% - 2*max(16px,min(44px,3.4vw)));max-width:1280px;margin:0 auto}
+:focus-visible{outline:3px solid var(--own);outline-offset:2px}
+.pool{position:relative;isolation:isolate;overflow:hidden;margin:12px 12px 0;border-radius:28px;color:#fff;background:linear-gradient(light-dark(#0a5cdb,#06214f),light-dark(#083cae,#04163a))}
+.poolwater{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+.pool .wrap{width:calc(100% - 2*max(16px,min(44px,3.4vw) - 12px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);align-items:center;gap:24px;min-height:min(540px,74svh)}
+h1{font-size:clamp(34px,4.7vw,66px);font-weight:700;line-height:1.04;letter-spacing:-.035em}
+input{width:100%;max-width:480px;height:60px;margin-top:30px;border:0;border-radius:30px;padding:0 26px;font:inherit;font-size:17px;background:#fff;color:#0a1730;color-scheme:light;box-shadow:0 0 0 6px rgb(255 255 255/.18)}
+input::placeholder{color:#55627a;opacity:1}
+input:focus-visible{outline:0;box-shadow:0 0 0 6px var(--ball)}
+.field{display:block;width:100%;height:auto;overflow:visible}
+.field text{font:700 15px Archivo,Arial,sans-serif;text-anchor:middle}
+.bob{animation:bob 4.6s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translate(-2px,-4px)}to{transform:translate(3px,4px)}}
+main{padding:16px 0 64px}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.9fr);gap:0 40px;padding-top:38px}
+h2{font-size:18px;font-weight:600;line-height:1.35;letter-spacing:-.025em;padding-top:13px}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--rule)}
+li:last-child{border-bottom:0}
+li>a{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px 84px;gap:16px;padding:13px 16px;margin:1px 0;border-radius:14px;text-decoration:none;color:inherit;align-items:baseline}
+li>a:hover{background:var(--panel)}
+li b{font-weight:600;font-size:17px}
+li span{color:var(--ink2);font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hits{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 14px}
+.hits a{background:var(--ball);color:#0a1730;padding:5px 14px;border-radius:99px;font-size:14px;font-weight:600;text-decoration:none}
+.hits a:hover{background:#ffe45c}
+#none{padding:44px 16px;color:var(--ink2);font-size:16px}
+[hidden]{display:none!important}
+footer{color:var(--ink2);font-size:13px;padding:0 0 40px}
+@media(max-width:800px){
+.pool{margin:8px 8px 0;border-radius:24px}
+.pool .wrap{grid-template-columns:minmax(0,1fr);gap:22px;padding:30px 0 22px;min-height:0}
+h1{font-size:clamp(29px,8.8vw,52px)}
+input{height:54px;margin-top:20px;max-width:none}
+section{grid-template-columns:minmax(0,1fr);padding-top:30px}
+h2{padding:0 0 6px}
+li>a{grid-template-columns:78px 86px minmax(0,1fr);gap:2px 0;padding:12px 0}
+li b{grid-column:1/-1;line-height:1.3}
+li span{text-align:left}
+.hits{padding:0 0 14px}
+}
+@media(prefers-reduced-motion:reduce){.bob{animation:none}}
+</style>
+</head>
+<body>
+<header class="pool"><div class="wrap">
+  <div><h1>Vízilabda<br>statisztika</h1>
+  <form role="search" onsubmit="return false"><input id="q" type="search" autocomplete="off" placeholder="Csapat vagy bajnokság" aria-label="Csapat vagy bajnokság keresése"></form></div>
+  <svg class="field" id="field" viewBox="0 0 640 440" role="img" aria-label="Emberelőnyös támadás felülnézetből: hat fehér sapkás támadó öt kék sapkás védővel szemben"></svg>
+</div></header>
+<main class="wrap" id="list">
+<!--__LIST__-->
+<p id="none" hidden>Nincs ilyen csapat vagy bajnokság ebben a szezonban.</p>
+</main>
+<footer><div class="wrap"><!--__FOOT__--></div></footer>
+<script>
+/*__POOL_JS__*/
+{
+// ---- felülnézeti pálya: 45 egység = 1 méter, a gólvonal x = 570-nél
+const ATT=[[478,66],[462,160],[462,280],[478,374],[292,136],[292,304]],DEF=[[512,112],[508,328],[434,220],[372,184],[372,256]],GK=[548,220];
+const field=document.getElementById('field'),rope=y=>{let s='';for(let x=4;x<626;x+=15)s+=`<rect x="${x}" y="${y}" width="12" height="8" rx="4" fill="${x>570?'#fff':x>480?'#ff3b3b':x>300?'#ffd60a':'#2fd27a'}"/>`;return s};
+const man=([x,y],n,cap,ink,i)=>`<g transform="translate(${x},${y})"><g class="bob" style="animation-delay:${-i*.83}s"><ellipse cx="-9" cy="3" rx="31" ry="33" fill="#032a78" opacity=".28"/><circle r="29" fill="none" stroke="#fff" opacity=".22" stroke-width="1.5"/><ellipse cx="1" cy="-19" rx="8" ry="5" fill="${cap}" stroke="#0a1730" stroke-opacity=".3"/><ellipse cx="1" cy="19" rx="8" ry="5" fill="${cap}" stroke="#0a1730" stroke-opacity=".3"/><circle r="19" fill="${cap}"/><text y="5.5" fill="${ink}">${n}</text></g></g>`;
+let net='';for(let y=168;y<288;y+=15)net+=`M572 ${y}H606`;for(let x=580;x<606;x+=9)net+=`M${x} 153V287`;
+field.innerHTML=`<g opacity=".95">${rope(14)}${rope(418)}</g><g stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"><path d="M570 34V144M570 296V406" stroke="#fff"/><path d="M480 34V406" stroke="#ff6b6b"/><path d="M300 34V406" stroke="#ffd60a"/></g>
+  <path d="${net}" stroke="#fff" opacity=".4"/><path d="M570 153H608V287H570" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  ${DEF.map((p,i)=>man(p,i+2,'#0a1f5c','#fff',i+6)).join('')}${man(GK,1,'#e2202c','#fff',3)}${ATT.map((p,i)=>man(p,[4,9,7,11,3,8][i],'#fff','#0a1730',i)).join('')}
+  <circle id="ball" r="9.5" fill="#ffd60a" stroke="#0a1730" stroke-opacity=".35"/>`;
+// a labda körbejár, aztán kapura lövés
+const ball=document.getElementById('ball'),near=i=>[ATT[i][0]+12,ATT[i][1]+(ATT[i][1]<220?27:-27)],PATH=[near(5),near(4),near(0),near(4),near(5),near(3),near(2),[594,262]],HOLD=900,FLY=520;
+const put=(x,y,s=1)=>ball.setAttribute('transform',`translate(${x},${y}) scale(${s})`),pool=document.querySelector('.pool');put(...PATH[0]);Pool.mount(pool);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){let k=0,t=performance.now();
+  const splash=([x,y])=>{const r=field.getBoundingClientRect(),p=pool.getBoundingClientRect(),z=r.width/640;Pool.drop(r.left-p.left+x*z,r.top-p.top+y*z)};
+  const step=n=>{const e=n-t,a=PATH[k],b=PATH[k+1];
+    if(!b){if(e>1700){k=0;t=n;put(...PATH[0])}}
+    else if(e>HOLD+FLY){k++;t=n;put(...b);splash(b)}
+    else if(e>HOLD){const u=(e-HOLD)/FLY;put(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,1+Math.sin(u*Math.PI)*.55)}
+    requestAnimationFrame(step)};requestAnimationFrame(step)}
+
+// ---- kereső: bajnokság-azonosító -> [[csapat-azonosító, név], …]
+const T=/*__TEAMS__*/{};
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[\s.-]+/g,'');
+const q=document.getElementById('q'),items=[...document.querySelectorAll('li')].map(li=>({li,a:li.querySelector('a'),name:norm(li.querySelector('b').textContent),teams:(T[li.dataset.id]||[]).map(t=>[...t,norm(t[1])])}));
+function find(){const s=norm(q.value);let any=false;
+  for(const x of items){x.li.querySelector('.hits')?.remove();const hit=s.length>1?x.teams.filter(t=>t[2].includes(s)):[],ok=!s||x.name.includes(s)||hit.length>0;x.li.hidden=!ok;any||=ok;
+    if(hit.length){const d=document.createElement('div');d.className='hits';for(const t of hit){const a=document.createElement('a');a.href=x.a.getAttribute('href')+'#csapat-'+t[0];a.textContent=t[1];d.append(a)}x.li.append(d)}}
+  for(const sec of document.querySelectorAll('section'))sec.hidden=!sec.querySelector('li:not([hidden])');
+  document.getElementById('none').hidden=any}
+q.addEventListener('input',find);if(q.value)find();
+}
+</script>
+</body>
+</html>
