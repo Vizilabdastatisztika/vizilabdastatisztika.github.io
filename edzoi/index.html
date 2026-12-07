@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<script src="theme.js"></script>
+<title>Edzői felület – Vízilabda statisztika</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Unbounded:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="pool"><div class="wrap">
+  <div class="bar"><a href="../">Vízilabda statisztika</a><span id="who" hidden><span id="mail"></span><button id="out" class="link" type="button">Kilépés</button></span><button class="theme" type="button" aria-pressed="false" aria-label="Sötét mód" title="Világos vagy sötét mód"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button></div>
+  <h1>Edzői felület</h1>
+</div></header>
+<main class="wrap">
+  <p id="msg" role="status" aria-live="polite" hidden></p>
+  <p id="v-tolt">Betöltés…</p>
+
+  <section id="v-nincs" hidden><h2>Még nem elérhető</h2><p>Az edzői felület beüzemelése folyamatban van.</p></section>
+  <section id="v-hiba" hidden><h2>Nem sikerült betölteni</h2><p>A kiszolgáló most nem érhető el.</p><button id="ujra" type="button">Próbáld újra</button></section>
+
+  <section id="v-belepes" hidden>
+    <h2>Belépés</h2>
+    <form id="f-belepes"><label for="email">E-mail-cím</label><input id="email" type="email" autocomplete="username" required maxlength="200"><label for="jelszo">Jelszó</label><input id="jelszo" type="password" autocomplete="current-password" required maxlength="72"><button>Belépés</button><button id="uj" class="alt" type="button">Még nincs fiókom</button></form>
+    <p>Elfelejtetted a jelszavad? Kérj újat itt: <b id="kapcsolat"></b></p>
+  </section>
+
+  <section id="v-regisztracio" hidden>
+    <h2>Regisztráció</h2>
+    <p>A fiók létrehozása után kérhetsz hozzáférést. Olyan jelszót adj meg, amelyet máshol nem használsz.</p>
+    <form id="f-regisztracio"><label for="r-email">E-mail-cím</label><input id="r-email" type="email" autocomplete="username" required maxlength="200"><label for="r-jelszo">Jelszó (legalább 10 karakter)</label><input id="r-jelszo" type="password" autocomplete="new-password" required minlength="10" maxlength="72"><label class="chk"><input class="mutat" type="checkbox"><span>Jelszó mutatása</span></label><button>Fiók létrehozása</button><button id="van" class="alt" type="button">Már van fiókom</button></form>
+  </section>
+
+  <section id="v-kerelem" hidden>
+    <h2>Hozzáférés kérése</h2>
+    <p>A kérelmedet az oldal fejlesztője bírálja el, és előtte egyeztethet veled. A döntést belépés után itt látod.</p>
+    <form id="f-kerelem">
+      <label for="nev">Név</label><input id="nev" autocomplete="name" required minlength="3" maxlength="80">
+      <label for="klub">Klub vagy szervezet</label><input id="klub" autocomplete="organization" required minlength="2" maxlength="120">
+      <label for="indok">Mi a szereped, és mire használnád?</label><textarea id="indok" required minlength="10" maxlength="1000" rows="5"></textarea>
+      <label class="chk"><input id="ok" type="checkbox" required><span>Elmúltam 18 éves, és elolvastam az <a href="adatkezeles.html" target="_blank" rel="noopener">adatkezelési tájékoztatót</a>.</span></label>
+      <button>Kérelem elküldése</button>
+    </form>
+  </section>
+
+  <section id="v-fuggoben" hidden><h2>A kérelmed elbírálás alatt van</h2><p>Nézz vissza később: a döntés itt jelenik meg. Addig nincs más teendőd.</p></section>
+  <section id="v-elutasitva" hidden><h2>A kérelmedet nem fogadtuk el</h2><p>Az edzői felülethez most nincs hozzáférésed.</p></section>
+  <section id="v-visszavonva" hidden><h2>A hozzáférésed megszűnt</h2><p>Az edzői felülethez már nincs hozzáférésed.</p></section>
+  <section id="v-jovahagyva" hidden><h2>Van hozzáférésed</h2><p>A következő meccsek elemzése és a meccsterv itt jelenik meg, amint elkészül.</p></section>
+
+  <section id="v-admin" hidden><h2>Kérelmek</h2><div class="seg" id="szuro" role="group" aria-label="Szűrés állapot szerint"></div><ul id="lista"></ul></section>
+
+  <div id="v-fiok" hidden>
+  <details id="d-jelszo"><summary>Jelszó módosítása</summary><form id="f-jelszo"><label for="regi">Jelenlegi jelszó</label><input id="regi" type="password" autocomplete="current-password" required maxlength="72"><label for="ujjelszo">Új jelszó (legalább 10 karakter)</label><input id="ujjelszo" type="password" autocomplete="new-password" required minlength="10" maxlength="72"><label class="chk"><input class="mutat" type="checkbox"><span>Jelszó mutatása</span></label><button>Jelszó módosítása</button></form></details>
+  <details id="d-torles"><summary>Fiók törlése</summary><p>A fiókod, a kérelmed és minden hozzá tartozó adat véglegesen törlődik.</p><button id="torol" class="bad" type="button">Fiókom törlése</button></details>
+  </div>
+</main>
+<footer class="wrap"><a href="adatkezeles.html">Adatkezelési tájékoztató</a></footer>
+<script src="supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

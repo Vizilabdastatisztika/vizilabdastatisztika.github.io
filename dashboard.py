@@ -19,6 +19,8 @@ INDEX_TEMPLATE = TEMPLATE.with_name("index_template.html")
 POOL_JS = TEMPLATE.with_name("pool.js")  # a fejléc vize, mindkét sablonba bekerül
 THEME_JS = TEMPLATE.with_name("theme.js")  # világos/sötét kapcsoló, mindkét sablonba bekerül
 COUNT_JS = TEMPLATE.with_name("count.js")  # névtelen látogatottság-mérés, mindkét sablonba bekerül
+EDZOI = TEMPLATE.with_name("edzoi")  # belépéshez kötött edzői felület (lásd edzoi/BEALLITAS.md)
+EDZOI_FILES = ("index.html", "app.js", "style.css", "adatkezeles.html", "adatkezeles.js", "supabase.js", "supabase.LICENSE.txt", "config.json")
 
 
 def read_template(path: Path) -> str:
@@ -126,7 +128,12 @@ def hu_day(iso):
     return f"{MONTHS[int(iso[5:7]) - 1]} {int(iso[8:10])}." if iso else ""
 
 
-def index_page(infos, href, generated):
+def edzoi_ready() -> bool:
+    """Az edzői felület csak akkor kerül ki az oldalra, ha az edzoi/config.json minden mezője ki van töltve."""
+    return all(json.loads((EDZOI / "config.json").read_text(encoding="utf-8")).values())
+
+
+def index_page(infos, href, generated, coach=False):
     """Nyitóoldal (index_template.html): a bajnokságok jegyzéke kategóriánként, csapatkeresővel."""
     from html import escape as e
     cats = list(dict.fromkeys(i["cat"] for i in infos))
@@ -140,6 +147,7 @@ def index_page(infos, href, generated):
             f"Forrás: MVLSZ IVR (ivr.waterpolo.hu) eseménylisták. Frissítve: {generated[:4]}. {hu_day(generated)} {generated[11:]}")
     teams = json.dumps({i["id"]: i.get("team_list", []) for i in infos}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return (read_template(INDEX_TEMPLATE).replace("<!--__LIST__-->", body)
+            .replace("<!--__EDZOI__-->", '<a class="coach" href="edzoi/">Edzői belépés</a>' if coach else "")
             .replace("<!--__FOOT__-->", e(foot)).replace("/*__TEAMS__*/{}", teams))
 
 
@@ -162,6 +170,12 @@ def build_site(out: Path, infos):
         dst.mkdir()
         for f in ("index.html", "data.json"):
             shutil.copy2(src / f, dst / f)
-    (site / "index.html").write_text(index_page(infos, lambda i: f"{i}/", gen), encoding="utf-8")
+    coach = edzoi_ready()
+    if coach:
+        (site / "edzoi").mkdir()
+        for f in EDZOI_FILES:
+            shutil.copy2(EDZOI / f, site / "edzoi" / f)
+        shutil.copy2(THEME_JS, site / "edzoi" / "theme.js")
+    (site / "index.html").write_text(index_page(infos, lambda i: f"{i}/", gen, coach), encoding="utf-8")
     (site / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
     return site

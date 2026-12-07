@@ -83,6 +83,10 @@ A közzétett oldal megnyitásait saját számláló méri (`szamlalo/`: Cloudfl
 - Jelszó megadása vagy cseréje: ugyanott `npx wrangler@4 secret put STAT_JELSZO`.
 - Mentés: a `/adat.json?nap=400` cím ugyanezzel a jelszóval adja vissza az összesített számokat.
 
+## Edzői felület (belépéssel)
+
+Az `edzoi/` mappa a nyilvános oldal mellett egy belépéshez kötött részt ad (`/edzoi/`): regisztráció és jelszavas belépés, hozzáférés-kérelem, kézi jóváhagyás az admin oldalon. A háttere Supabase; a jogosultságot az adatbázis ellenőrzi (`edzoi/schema.sql`). Csak akkor kerül ki az oldalra, ha az `edzoi/config.json` ki van töltve. Beállítás: [edzoi/BEALLITAS.md](edzoi/BEALLITAS.md).
+
 ## Fájlok
 
 - `vlstat.py`: letöltés, számítás, export

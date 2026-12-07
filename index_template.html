@@ -35,6 +35,9 @@ input:focus-visible{outline:0;box-shadow:0 0 0 6px var(--ball)}
 .theme{position:absolute;top:14px;right:0;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:rgb(3 30 100/.38);color:#fff;cursor:pointer}
 .theme:hover{background:rgb(3 30 100/.6)}
 .theme:focus-visible{outline-color:var(--ball)}
+.coach{position:absolute;top:14px;right:52px;height:40px;display:flex;align-items:center;padding:0 18px;border-radius:20px;background:rgb(3 30 100/.38);color:#fff;font-weight:600;text-decoration:none}
+.coach:hover{background:rgb(3 30 100/.6)}
+.coach:focus-visible{outline-color:var(--ball)}
 .theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .theme[aria-pressed=false] .sun,.theme[aria-pressed=true] .moon{display:none}
 .field{display:block;width:100%;height:auto;overflow:visible}
@@ -60,6 +63,7 @@ footer{color:var(--ink2);font-size:13px;padding:0 0 40px}
 @media(max-width:800px){
 .pool{margin:8px 8px 0;border-radius:24px}
 .pool .wrap{grid-template-columns:minmax(0,1fr);gap:22px;padding:30px 0 22px;min-height:0}
+.pool:has(.coach) .wrap{padding-top:72px}
 h1{font-size:clamp(29px,8.8vw,52px)}
 input{height:54px;margin-top:20px;max-width:none}
 section{grid-template-columns:minmax(0,1fr);padding-top:30px}
@@ -74,6 +78,7 @@ li span{text-align:left}
 </head>
 <body>
 <header class="pool"><div class="wrap">
+  <!--__EDZOI__-->
   <button class="theme" type="button" aria-pressed="false" aria-label="Sötét mód" title="Világos vagy sötét mód"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button>
   <div><h1>Vízilabda<br>statisztika</h1>
   <form role="search" onsubmit="return false"><input id="q" type="search" autocomplete="off" placeholder="Csapat vagy bajnokság" aria-label="Csapat vagy bajnokság keresése"></form></div>
