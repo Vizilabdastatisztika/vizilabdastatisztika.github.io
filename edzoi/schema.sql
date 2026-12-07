@@ -345,7 +345,7 @@ begin
   be := jsonb_build_object(
     'ki', coalesce((select jsonb_agg(x) from jsonb_array_elements(case when jsonb_typeof(p_be -> 'ki') = 'array' then p_be -> 'ki' else '[]' end) x where jsonb_typeof(x) = 'number'), '[]'),
     'poszt', coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each_text(case when jsonb_typeof(p_be -> 'poszt') = 'object' then p_be -> 'poszt' else '{}' end) e
-      where e.key ~ '^[0-9]{1,9}$' and e.value in ('C', 'B', 'K', 'CB', 'CK', 'BK', 'M')), '{}'));
+      where e.key ~ '^[0-9]{1,9}$' and e.value in ('C', 'B', 'KH', 'KS', 'RH', 'RS')), '{}'));
   perform pg_advisory_xact_lock(72051);   -- egyszerre egy indítás számolja a keretet
   if exists (select 1 from edzoi.ai_futasok f where f.tulaj = uid and f.allapot = 'fut' and f.kezdve > now() - interval '4 minutes') then raise exception 'mar_keszul' using errcode = '54000'; end if;
   if (select count(*) from edzoi.ai_futasok f where f.tulaj = uid and f.kezdve > now() - interval '24 hours') >= 10 then raise exception 'napi_keret' using errcode = '54000'; end if;

@@ -370,7 +370,9 @@ def main():
             infos.append(info)
 
     edzoi = {i["id"]: i["edzoi"] for i in infos}
-    felkeszules.ment([edzoi.get(c["id"]) or felkeszules.csomag(c, lists[c["id"]], []) for c in comps if felkeszules.kell(c)])
+    csomagok = [edzoi.get(c["id"]) or felkeszules.csomag(c, lists[c["id"]], []) for c in comps if felkeszules.kell(c)]
+    felkeszules.adatlapok(csomagok, get_json)
+    felkeszules.ment(csomagok)
     site = dashboard.build_site(OUT, infos)
     print(f"\nKész: {len(infos)} bajnokság, {sum(i['games'] for i in infos)} meccs.")
     tot_bad = sum(i["diff_games"] for i in infos)

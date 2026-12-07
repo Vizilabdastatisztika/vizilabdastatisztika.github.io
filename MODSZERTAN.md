@@ -135,18 +135,23 @@ Korlátok: a bajnoki átlaghoz mért eltérés részben a csapat általános ere
 
 **Terv és valóság:** a meccstervbe átvett javaslat elmenti a csapat akkori átlagát és a bajnoki átlagot. A meccs után ugyanaz a mutató jelenik meg a meccs eseményeiből, az ötösdobás-párbaj nélkül. A program nem ítéli meg, hogy a terv sikerült-e: egy meccs értéke nagyon szór, ezért ezt az edző jelöli.
 
-## 6. Becsült posztok és a Claude-dal írt terv
+## 6. Posztok, legerősebb felállás és a Claude-dal írt terv
 
-**Posztok.** Az IVR nem rögzíti, ki hol játszik, ezért a `felkeszules.py` (`POSZTOK`, `posztok`) az eseményekből becsüli, csak az edzői felületen:
+**Posztok.** A hat szabványos poszt (center, bekk, kapás hátsó, kapás szélső, rosszkéz hátsó, rosszkéz szélső) a szövetségi adatlapról való: az IVR `players?include=position` végpontjából, ugyanabból, amit a waterpolo.hu játékosoldala mutat (`felkeszules.py`, `adatlapok`). Naponta frissül. A válaszból csak a játékos azonosítóját és a posztját őrizzük meg. 2026. 12. 07-én a nyolc edzői bajnokság 1534 játékosának 93%-ánál volt megadva. Kapus az, aki a meccseken véd; ezt az események döntik el.
 
-| Poszt | Amit számol | Feltétel |
+- **Felnőtt:** az adatlap posztja rögzített. Az edző csak azt adhatja meg, ami ott hiányzik.
+- **Utánpótlás:** az adatlap gyakran elavult, ezért az edző mindkét csapatnál átállíthatja.
+
+**Mit mutatnak a számok.** Utánpótlásban, és ahol az adatlapon nincs poszt, az oldal és Claude jelzést kap, ha az események más szerepre utalnak (`POSZTOK`, `posztok`). Ha az edző megadja a posztot, a jelzés eltűnik.
+
+| Jelzés | Amit számol | Feltétel |
 |---|---|---|
-| center | centerlövések és a centert fogó védőtől kiharcolt kiállítások | a csapatáénak legalább 15%-a, legalább 3 |
-| bekk | kiállítás a center fogásakor (EC) | legalább 15%, legalább 3 |
-| kintről lövő | akció- és szabaddobás-lövések | legalább 12%, legalább 8 |
+| centerben játszik | centerlövések és a centert fogó védőtől kiharcolt kiállítások | a csapatáénak legalább 15%-a, legalább 3 |
+| ő fogja a centert | kiállítás a center fogásakor (EC) | legalább 15%, legalább 3 |
+| sokat lő akcióból (csak Claude kapja meg) | akció- és szabaddobás-lövések | legalább 12%, legalább 8 |
 
-A részesedés csak azokra a meccsekre vonatkozik, amelyeken a játékos szerepelt; egyenlő elosztásnál egy mezőnyjátékosra kb. 8% jutna. Egy játékosnak több posztja is lehet. Hogy kiről ítélték a kiállítást, azt az ugyanabban a másodpercben rögzített „kiállítás róla” (ER) esemény mondja meg; az EC kiállítások 96–100%-ának van ilyen párja. A „kintről” közelítés: az adat a lövés fajtáját rögzíti, a távolságát nem.
+A részesedés csak azokra a meccsekre vonatkozik, amelyeken a játékos szerepelt; egyenlő elosztásnál egy mezőnyjátékosra kb. 8% jutna. Hogy kiről ítélték a kiállítást, azt az ugyanabban a másodpercben rögzített „kiállítás róla” (ER) esemény mondja meg; az EC kiállítások 96–100%-ának van ilyen párja. Próba (`posztproba`, minden frissítéskor újraszámolva): az idény első feléből becsült szerepűek mekkora részt adnak a csapatuk megfelelő eseményeiből a második felében. 2026. 12. 07-én: center 23–46%, a többiek 2–6%; sokat lövők 15–19%, a többiek 4–6%; a centert fogók a fiú és férfi bajnokságokban 16–20%, a többiek 6–7%. A lány és női bajnokságokban ez utóbbi nem megbízható, ezért ott nem jelenik meg.
 
-**Próba** (`posztproba`, minden frissítéskor újraszámolva): az idény első feléből becsült posztúak mekkora részt adnak a csapatuk megfelelő eseményeiből az idény második felében. 2026. 12. 07-én bajnokságonként: center 23–46%, a többiek 2–6%; kintről lövő 15–19%, a többiek 4–6%. Bekk a fiú és férfi bajnokságokban 16–20%, a többiek 6–7%. A lány és női bajnokságokban a bekk becslése nem megbízható, ezért ott kérdőjel vagy „bizonytalan” jelzés áll mellette. Az edző a posztokat a terv készítése előtt átírhatja.
+**Legerősebb felállás** (`felallas`). Az ellenfél összeállítása a meccs előtt nem ismert, ezért a terv mindig a legerősebb hetesével számol: egy kapus és hat mezőnyjátékos. Mérce: meccsei mekkora részén volt kezdő, és meccsenként mennyi IVR-pontot szerez a csapat legjobbjához mérve. Ha nincs köztük center vagy bekk, de a csapatban van, a hatodik helyére ő kerül. Az is benne lehet, aki az utolsó meccseken hiányzott. Próba: minden meccs előtt csak az addigi meccsekből összeállítva a hat mezőnyjátékos 81–92%-a játszott a következő meccsen, 68–81%-uk kezdőként, és ők adták a csapat góljainak és kiharcolt kiállításainak 61–79%-át (bajnokságonként; a center- és bekkcsere nélkül mérve).
 
 **A terv.** A számokat a program válogatja össze, és mindegyik azonosítót kap. Claude név nélkül kapja a játékosokat, és minden pontnál megadja, melyik tényekre épít. A terv alatti számokat a program írja ki a saját adatából. Kiesik az a pont, amely nem létező tényre vagy játékosra hivatkozik, és az a mondat, amelyben olyan szám áll, amely nincs a hivatkozott tények között. A következtetéseket a program nem tudja ellenőrizni, azokat az edzőnek kell megítélnie. Azt, hogy az ilyen tervek mennyire válnak be, még nem mértük.

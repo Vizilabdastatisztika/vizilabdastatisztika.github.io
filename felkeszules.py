@@ -57,7 +57,10 @@ JELZESEK = {
     "kiall": ("o.k", ()), "kihar": ("p.k", ()), "okbunt": ("o.pf", ()), "kihbunt": ("p.pf", ()), "szerzes": ("o.ta", ()),
     "kapus": ("p.g", ("p.g", "p.v")), "elony": ("o.gX", ("p.k",)), "hatrany": ("p.gX", ("o.k",)),
 }
-# Becsült posztok: az IVR nem rögzíti, ki hol játszik, de az események igen. C: center, B: bekk (a centert fogja), K: kintről lövő.
+# Posztok a szövetségi adatlapról (IVR players/position, ugyanez látszik a waterpolo.hu játékosoldalán)
+ADATLAP = {"center": "C", "bekk": "B", "kapás hátsó": "KH", "kapás szélső": "KS", "rosszkéz hátsó": "RH", "rosszkéz szélső": "RS", "kapus": "G"}
+POSZTFAJL = ROOT / "data" / "cache" / "posztok.json"
+# Szerep az események alapján: az utánpótlásban az adatlap gyakran elavult, ezért jelezzük, ha a számok mást mutatnak. C: centerben játszik, B: a centert fogja, K: sokat lő kintről.
 # Mihez: (számlálók, legkisebb részesedés a csapatéból azokon a meccseken, ahol játszott, legkevesebb esemény). Egyenlő elosztásnál egy játékosra kb. 8% jutna.
 POSZTOK = {"C": (("hC", "lC"), .15, 3), "B": (("kC",), .15, 3), "K": (("lA", "lF"), .12, 8)}
 KUSZOB = 1.5      # ennyi szórásnyi eltéréstől jelzés
@@ -209,6 +212,7 @@ def jatekos_szamok(d, stat):
             c[i]["m"] = 1
             c[i]["k3"] = int(c[i]["k"] >= 3)
             c[i]["pt"] = round(stat.get(i, {}).get("points", 0), 2)
+            c[i]["kz"] = int(bool(p["starter"]))
             ki[p["team_id"]][i] = (p["name"], p["cap"], c[i])
     return ki
 
@@ -365,13 +369,62 @@ def csomag(comp, games, league, ma=None):
            for g in games if g["status"] == "scheduled" and (not g["local"] or g["local"][:10] >= ma)]
     kov.sort(key=lambda m: (m["ido"][:10] or "9", m["nincs_ido"], m["ido"], m["id"]))
     tipus = {k: n for k, n in TIPUSOK.items() if liga["o"]["g" + k]}
+    utolso = {p: t for _, _, _, js in nyers for t, x in js.items() for p in x}  # melyik csapatban játszott legutóbb
+    keret = {t: jatekosjelzesek(posztol(jatekosok(jat[t]), jat[t]), x["o"]["g"]) for t, x in cs.items()}
+    for t, js in keret.items():
+        for j in js:
+            if utolso[j["id"]] != t:
+                j["el"] = 1
     return {"id": comp["id"], "nev": comp["name"].strip(" ,"), "meccsek": kov, "nyers": nyers, "szamok": szamok, "adat": {"jeldef": JELZESEK,
         "csapatok": {str(t): {"nev": nevek[t].strip(), "r": rovid(nevek[t]), "m": x["m"], "o": x["o"], "p": x["p"],
                               "jel": {k: j for k in JELZESEK if (j := jelzes(x, liga, k))},
-                              "jatekosok": jatekosjelzesek(posztol(jatekosok(jat[t]), jat[t]), x["o"]["g"])} for t, x in cs.items()},
+                              "jatekosok": keret[t]} for t, x in cs.items()},
         "liga": {"m": liga["m"], "o": liga["o"]}, "tipusok": tipus, "mutatok": mutatok(cs), "tabella": tabella(jatszott),
         "posztproba": posztproba(jat.values()), "utanpotlas": "OB I" not in comp["name"],
         "jatszott": [{k: j[k] for k in ("id", "nap", "h", "v", "hg", "vg", "ot", "cs")} for j in jatszott]}}
+
+
+def adatlapok(csomagok, get_json):
+    """Minden játékoshoz az adatlapon szereplő poszt (pz). Az API a teljes adatlapot adja, de csak az azonosítót és a posztot őrizzük meg.
+    Ha a lekérés nem sikerül, a legutóbb letöltött posztok maradnak."""
+    ids = sorted({j["id"] for b in csomagok for t in b["adat"]["csapatok"].values() for j in t["jatekosok"]})
+    p = json.loads(POSZTFAJL.read_text(encoding="utf-8")) if POSZTFAJL.exists() else {}
+    try:
+        for i in range(0, len(ids), 100):
+            for x in get_json("players?per_page=100&include=position&filter[id]=" + ",".join(map(str, ids[i:i + 100])))["data"]:
+                p[str(x["id"])] = ADATLAP.get(((x.get("position") or {}).get("name") or "").strip().lower(), "")
+        POSZTFAJL.parent.mkdir(parents=True, exist_ok=True)
+        POSZTFAJL.write_text(json.dumps(p, separators=(",", ":")), encoding="utf-8")
+    except Exception as e:
+        print(f"FIGYELEM: a posztok nem tölthetők le ({e}), a legutóbbiak maradnak.")
+    for b in csomagok:
+        for t in b["adat"]["csapatok"].values():
+            for j in t["jatekosok"]:
+                if p.get(str(j["id"])):
+                    j["pz"] = p[str(j["id"])]
+            t["fel"] = felallas(t["jatekosok"], b["adat"]["utanpotlas"])
+
+
+def felallas(js, utanpotlas):
+    """A legerősebb hetes: egy kapus és hat mezőnyjátékos, köztük legalább egy center és egy bekk. Mérce: meccseinek mekkora részén volt kezdő,
+    és meccsenként mennyi IVR-pontot szerez a csapat legjobbjához mérve. Az is bekerülhet, aki az utolsó meccseken hiányzott; aki azóta
+    a bajnokság másik csapatában játszik, nem. A +2 a kevés meccsen szereplőket húzza lefelé."""
+    js = [j for j in js if not j.get("el")]
+    atl = lambda j, k: j["o"].get(k, 0) / (j["o"]["m"] + 2)
+    mezo, kapus = [j for j in js if not j["kapus"]], [j for j in js if j["kapus"]]
+    mx = max([atl(j, "pt") for j in mezo] + [.01])
+    ero = lambda j: atl(j, "kz") + max(atl(j, "pt"), 0) / mx
+    mezo.sort(key=lambda j: (-ero(j), j["id"]))
+    jo = mezo[:6]
+    poszt = lambda j, k: j.get("pz") == k or ((utanpotlas or not j.get("pz")) and k in j.get("p", []))
+    for k, masik in (("C", "B"), ("B", "C")):
+        uj = next((j for j in mezo[6:] if poszt(j, k)), None)
+        if uj and len(jo) == 6 and not any(poszt(j, k) for j in jo):
+            maradjon = [j for j in jo if poszt(j, masik)][:1]
+            jo.remove([j for j in jo if j not in maradjon][-1])
+            jo.append(uj)
+    kapus.sort(key=lambda j: (-atl(j, "kz"), -j["o"]["m"], j["id"]))
+    return [j["id"] for j in kapus[:1] + jo]
 
 
 def ment(csomagok):

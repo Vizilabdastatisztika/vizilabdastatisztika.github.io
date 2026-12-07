@@ -43,9 +43,13 @@ const eredm=(j,t)=>{const h=j.h===t,f=h?j.hg:j.vg,a=h?j.vg:j.hg;return{f,a,r:f==
 // az oldal a tervvel nyílik; a számok a Részletek alatt vannak
 const RESZEK={terv:'Terv',csapatok:'Csapatok',jatekosok:'Játékosok',javaslatok:'Javaslatok'};
 
-// becsült poszt (felkeszules.py: POSZTOK); ha az edző mást adott meg, az számít
-const POSZT={C:'center',B:'bekk',K:'kintről lövő'},posztok=()=>szuro.poszt||={};
-function posztSzo(j,A,becs){const k=!becs&&posztok()[j.id],p=k?[...k].filter(x=>POSZT[x]):j.p||[];return p.map(x=>POSZT[x]+(x==='B'&&!k&&!A.posztproba?.B?.[3]?'?':'')).join(' és ')}
+// Poszt a szövetségi adatlapról (j.pz). Felnőttnél rögzített, csak a hiányzó adható meg; utánpótlásban az edző átállíthatja, mert az adatlap gyakran elavult.
+const POSZT={C:'center',B:'bekk',KH:'kapás hátsó',KS:'kapás szélső',RH:'rosszkéz hátsó',RS:'rosszkéz szélső'},posztok=()=>szuro.poszt||={};
+const allithato=(j,A)=>!j.kapus&&(A.utanpotlas||!j.pz),posztBe=(j,A)=>{const k=posztok()[j.id];return allithato(j,A)&&Object.hasOwn(POSZT,k||'')?k:''};
+const posztKod=(j,A)=>j.kapus?'G':posztBe(j,A)||j.pz||'',posztSzo=(j,A)=>(k=>k==='G'?'kapus':POSZT[k]||'')(posztKod(j,A)),lapSzo=j=>j.pz==='G'?'kapus':POSZT[j.pz]||'';
+// amit a számok mutatnak, ha az adatlap mást mond, és az edző még nem döntött (felkeszules.py: POSZTOK)
+const szamSzo=(j,A)=>!allithato(j,A)||posztBe(j,A)?'':[['C','centerben játszik'],['B','ő fogja a centert']].filter(([k])=>j.p?.includes(k)&&j.pz!==k&&(k!=='B'||A.posztproba?.B?.[3])).map(x=>x[1]).join(', ');
+const felallas=t=>(t.fel||[]).map(i=>t.jatekosok.find(j=>j.id===i)).filter(Boolean);
 
 // egy mutató sora: a két érték és a helyezésük a mezőnyben (jobbra a jobb). x, y: {v: kiírt érték, d: darabszámok, h: helyezés}
 const P=(n,h)=>(n>1?3+(n-h)/(n-1)*94:50).toFixed(2)+'%';
@@ -149,29 +153,30 @@ function jatekosok(b,m,A,T,ID){
   // kulcsszerepek: a legjobb meccsenkénti érték azok között, akik az utolsó ötből legalább hármon játszottak, és van 5 meccsük
   const jelolt=k=>mezo(k).filter(j=>j.u5>=3&&j.o.m>=Math.min(5,T[k].m)),leg=(k,f)=>jelolt(k).filter(j=>f(j)>0).sort((x,y)=>f(y)-f(x)||y.o.m-x.o.m)[0];
   const szerep=[['Legtöbb gól','g','gól'],['Emberelőny','gX','emberelőnyös gól'],['Legtöbbet harcol ki','ki','kiállítás és büntető'],['Labdaszerző','ta','labdaszerzés'],['Legtöbb kiállítás','k','kiállítás']];
-  const posztja=j=>posztok()[j.id]?[...posztok()[j.id]]:j.p||[];
-  const posztSor=[['C','Center',o=>`centerben ${z(o.hC)} kiharcolt kiállítás, ${z(o.gC)} gól ${z(o.lC)} lövésből`],['B','Bekk',o=>`${z(o.kC)} kiállítás a center fogásakor`],['K','Kintről lövő',o=>`akcióból és szabaddobásból ${z(o.gA)+z(o.gF)} gól ${z(o.lA)+z(o.lF)} lövésből`]];
+  const kint=o=>`akcióból és szabaddobásból ${z(o.gA)+z(o.gF)} gól ${z(o.lA)+z(o.lF)} lövésből`;
+  const posztSor=[['C',o=>`centerben ${z(o.hC)} kiharcolt kiállítás, ${z(o.gC)} gól ${z(o.lC)} lövésből`],['B',o=>`${z(o.kC)} kiállítás a center fogásakor`],['KH',kint],['KS',kint],['RH',kint],['RS',kint]],nagy=s=>s[0].toUpperCase()+s.slice(1);
   const ki=(j,t)=>j?`<a href="${link(j)}">${esc(nev(j))}</a><small>${t}</small>`:'<span class="halk">–</span>';
   const kt=j=>{const n=z(j.f.v)+z(j.f.b);return n?`utolsó öt meccs: ${nf(100*z(j.f.v)/n,0)}% védés (${z(j.f.v)}/${n})`:'az utolsó öt meccsen nem kapott lövést'};
   const pont=u=>`<span class="pk" role="img" aria-label="${u} az utolsó 5-ből">${[1,2,3,4,5].map(i=>`<i${i<=u?' class="van"':''}></i>`).join('')}</span>`;
   const th=(h,t,c='')=>`<th class="${c}"${t?` title="${t}"`:''}>${h}</th>`,d1=v=>v==null?'–':nf(v);
   const keret=k=>{const t=T[k],ks=kapus(k),ms=mezo(k),reg=t.jatekosok.filter(j=>!j.u5);
     if(!t.jatekosok.length)return`<div><h3><i class="p${k}"></i>${esc(t.r)}</h3><p>Még nincs lejátszott meccse.</p></div>`;
-    const sor=(j,c)=>`<tr><td class="sp">${esc(j.s)}</td><td class="nv"><button type="button" class="jn" data-k="${k}" data-j="${j.id}">${esc(j.n||'név nélkül')}</button>${j.kapus?'':`<small>${esc(posztSzo(j,A))}</small>`}</td><td>${pont(j.u5)}</td>${c}</tr>`;
-    return`<div><h3><i class="p${k}"></i>${esc(t.r)}</h3><div class="gorg"><table class="ker"><thead><tr>${th('','Sapka')}${th('Kapus')}${th('Utolsó 5')}${th('Védés','védés a kaput eltaláló lövésekből','r')}${th('Kapott','kapott gól meccsenként','r')}${th('M','meccs','r opt')}<th class="opt"></th></tr></thead><tbody>${
+    const sor=(j,c)=>`<tr><td class="sp">${esc(j.s)}</td><td class="nv"><button type="button" class="jn" data-k="${k}" data-j="${j.id}">${esc(j.n||'név nélkül')}</button>${j.kapus?'':`<small>${esc([posztSzo(j,A),szamSzo(j,A)&&`a számok szerint ${szamSzo(j,A)}`].filter(Boolean).join('; '))}</small>`}</td><td>${pont(j.u5)}</td>${c}</tr>`;
+    const fel=felallas(t);
+    return`<div><h3><i class="p${k}"></i>${esc(t.r)}</h3>${fel.length?`<p class="be"><b>Legerősebb felállás:</b> ${fel.map(j=>esc(nev(j))).join(', ')}</p>`:''}<div class="gorg"><table class="ker"><thead><tr>${th('','Sapka')}${th('Kapus')}${th('Utolsó 5')}${th('Védés','védés a kaput eltaláló lövésekből','r')}${th('Kapott','kapott gól meccsenként','r')}${th('M','meccs','r opt')}<th class="opt"></th></tr></thead><tbody>${
       ks.map(j=>{const n=z(j.o.v)+z(j.o.b);return sor(j,`<td class="r">${n?nf(100*z(j.o.v)/n,0)+'%':'–'}</td><td class="r">${d1(pm(j,'b'))}</td><td class="r opt">${j.o.m}</td><td class="opt"></td>`)}).join('')||'<tr><td></td><td colspan="6">Nincs adat.</td></tr>'}</tbody>
       <thead><tr>${th('','Sapka')}${th('Mezőnyjátékos')}${th('Utolsó 5')}${th('Gól','gól meccsenként','r')}${th('Kiáll.','kiállítás meccsenként','r')}${th('Kih.','kiharcolt kiállítás és büntető meccsenként','r opt')}${th('Pont','IVR-pont meccsenként','r opt')}</tr></thead><tbody>${
       ms.map(j=>sor(j,`<td class="r">${d1(pm(j,'g'))}</td><td class="r">${d1(pm(j,'k'))}</td><td class="r opt">${d1(pm(j,'ki'))}</td><td class="r opt">${d1(pm(j,'pt'))}</td>`)).join('')}</tbody></table></div>${
       reg.length?`<details><summary>Az utolsó öt meccsen nem játszott (${reg.length})</summary><p>${reg.map(j=>`${esc(nev(j))} (${j.o.m} meccs, ${z(j.o.g)} gól)`).join(', ')}</p></details>`:''}</div>`};
 
   $('m-meccs').innerHTML=al+`<div class="jel"><span><i class="p0"></i>${esc(T[0].r)}</span><span><i class="p1"></i>${esc(T[1].r)}</span></div>
-    <section><h2>Kulcsjátékosok</h2><p class="be">A posztokat a program az eseményekből becsüli: ki harcol ki kiállítást és lő centerből, kit állítanak ki a center fogásakor, ki lövi a csapat akció- és szabaddobás-lövéseinek nagy részét. Az adat a lövés távolságát nem rögzíti. A többi sor meccsenkénti átlag az idényben, azok közül, akik az utolsó öt meccsből legalább hármon játszottak.</p>
+    <section><h2>Kulcsjátékosok</h2><p class="be">A posztok a szövetségi adatlapról valók.${A.utanpotlas?' Utánpótlásban ezek gyakran elavultak; a terv készítése előtt, a „Posztok és hiányzók” résznél átállíthatod őket.':''} Posztonként legfeljebb három játékos látszik, a meccsenkénti IVR-pont sorrendjében. A többi sor meccsenkénti átlag az idényben, azok közül, akik az utolsó öt meccsből legalább hármon játszottak.</p>
       <div class="gorg"><table class="kul"><thead><tr><th></th><th><i class="p0"></i>${esc(T[0].r)}</th><th><i class="p1"></i>${esc(T[1].r)}</th></tr></thead><tbody>
       <tr><th>Kapus</th>${[0,1].map(k=>`<td>${ki(kapus(k)[0],kapus(k)[0]&&kt(kapus(k)[0]))}</td>`).join('')}</tr>
-      ${posztSor.map(([p,c,f])=>`<tr><th>${c}${p==='B'&&!A.posztproba?.B?.[3]?' (bizonytalan)':''}</th>${[0,1].map(k=>`<td>${mezo(k).filter(j=>posztja(j).includes(p)).sort((x,y)=>(y.pr?.[p]?.[0]||0)-(x.pr?.[p]?.[0]||0)).slice(0,3).map(j=>`<div>${ki(j,f(j.o))}</div>`).join('')||'<span class="halk">nincs egyértelmű</span>'}</td>`).join('')}</tr>`).join('')}
+      ${posztSor.map(([p,f])=>`<tr><th>${nagy(POSZT[p])}</th>${[0,1].map(k=>`<td>${mezo(k).filter(j=>posztKod(j,A)===p).sort((x,y)=>pm(y,'pt')-pm(x,'pt')).slice(0,3).map(j=>`<div>${ki(j,f(j.o))}</div>`).join('')||'<span class="halk">nincs ilyen posztú</span>'}</td>`).join('')}</tr>`).join('')}
       ${szerep.map(([c,f,n])=>`<tr><th>${c}</th>${[0,1].map(k=>{const j=leg(k,j=>pm(j,f));return`<td>${ki(j,j&&`${nf(pm(j,f))} ${n} (${j.o.m} meccsen ${j.o[f]})`)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>
     <section id="m-par"></section>
-    <section><h2>Várható keret</h2><p class="be">A hivatalos keret a meccs előtt nem ismert, ezért a lista azt mutatja, ki hány meccsen játszott az utolsó ötből.${biztos[1]>=30?` Aki mind az ötön játszott, az eddigi adatok szerint ${nf(100*biztos[0],0)}%-ban a következőn is.`:''} Névre kattintva a játékos az összehasonlításba kerül.</p><div class="ket">${keret(0)}${keret(1)}</div></section>
+    <section><h2>Várható keret</h2><p class="be">A hivatalos keret a meccs előtt nem ismert. A legerősebb felállást a program állítja össze abból, ki hányszor volt kezdő és mennyi IVR-pontot szerez; van benne center és bekk is, ha a csapatnak van ilyen játékosa. A táblázat azt mutatja, ki hány meccsen játszott az utolsó ötből.${biztos[1]>=30?` Aki mind az ötön játszott, az eddigi adatok szerint ${nf(100*biztos[0],0)}%-ban a következőn is.`:''} Névre kattintva a játékos az összehasonlításba kerül.</p><div class="ket">${keret(0)}${keret(1)}</div></section>
     <p class="note">A sapkaszám a legutóbbi meccsről való, és változhat. Az ötösdobás-párbaj csak az IVR-pontban számít. A labdaszerzést, a gólpasszt és a blokkot a helyszíni rögzítő ítéli meg, ezért meccsenként eltérő lehet a pontossága.</p>`;
 
   // két játékos egymás mellett, a bajnokság azonos posztú játékosaihoz mérve
@@ -198,7 +203,7 @@ const ment=()=>{try{localStorage.setItem(KEY,JSON.stringify(szuro))}catch(e){}};
 
 async function bajnoksag(id){const k=String(id);if(!cache.has(k)){const a=await rpc('edzoi_bajnoksag',{p_id:+id});if(!a)return null;cache.set(k,a)}return cache.get(k)}
 
-return{esc,nf,today,napRovid,napHosszu,rovidBaj,fejlec,sajat,valaszt,bajnoksag,posztok,posztSzo,posztAd(id,v){v?posztok()[id]=v:delete posztok()[id];ment()},
+return{esc,nf,today,napRovid,napHosszu,rovidBaj,fejlec,sajat,valaszt,bajnoksag,POSZT,allithato,posztBe,posztSzo,lapSzo,szamSzo,felallas,posztAd(id,v){v?posztok()[id]=v:delete posztok()[id];ment()},
   init(f){rpc=f},
   async kiirt(bid,mid){return(await tolt()).find(b=>String(b.id)===String(bid))?.meccsek.some(m=>String(m.id)===String(mid))},
   ures(){lista=null;cache.clear();szuro={b:'',q:'',sajat:[]};par={};try{localStorage.removeItem(KEY)}catch(e){}for(const i of ['m-lista','m-meccs','fej','m-friss'])$(i).textContent='';$('m-keres').value=''},

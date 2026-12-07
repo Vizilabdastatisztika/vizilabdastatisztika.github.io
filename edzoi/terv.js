@@ -142,7 +142,7 @@ function olvas(S){const m=S.meccs,a=norm(S.adat,m),ok=masik(m,a.mi);
     <div class="tracs">${Object.entries(RESZ).filter(([k])=>a.r[k].length).map(([k,n])=>`<section class="tresz"><h2>${n}</h2><ol class="tp ol">${a.r[k].map((p,i)=>`<li><b>${i+1}</b><div><p>${esc(p.s)}</p>${p.i?`<p class="ind">${esc(p.i)}</p>`:''}${p.t?`<details class="szamok"><summary>Számok</summary><ul class="teny">${p.t.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}</div></li>`).join('')}</ol></section>`).join('')}</div>
     ${a.parok.length?`<section><h2>Ki kit fog</h2><table class="tpt"><thead><tr><th>${esc(nev(m,ok))}</th><th>${esc(nev(m,a.mi))}</th><th>Megjegyzés</th></tr></thead><tbody>${a.parok.map(p=>`<tr><td>${p.ok?esc(jn(p.ok)):'–'}</td><td>${p.mi?esc(jn(p.mi)):'–'}</td><td>${esc(p.j)}</td></tr>`).join('')}</tbody></table></section>`:''}
     ${a.jegyzet.trim()?`<section><h2>Jegyzet</h2><p class="sorok">${esc(a.jegyzet)}</p></section>`:''}
-    ${a.ai?`<p class="note">A tervet Claude, egy mesterséges intelligencia írta a két csapat idei számaiból; az edző átírhatta. A „Számok” alatti adatokat a program tette hozzá. A posztok becslések. Claude nem látott meccset, nem ismeri a sérülteket és a begyakorolt figurákat, ezért a terv csak edzői átnézéssel használható.</p>`:''}`}
+    ${a.ai?`<p class="note">A tervet Claude, egy mesterséges intelligencia írta a két csapat idei számaiból; az edző átírhatta. A „Számok” alatti adatokat a program tette hozzá. A posztok a szövetségi adatlapról valók, vagy az edző adta meg őket. Az ellenfélnél a legerősebb felállással számolt. Claude nem látott meccset, nem ismeri a sérülteket és a begyakorolt figurákat, ezért a terv csak edzői átnézéssel használható.</p>`:''}`}
 
 // ---------------------------------------------------------------- terv Claude-dal
 const HIBA={ido:'Túl sokáig tartott, ezért leállt. Próbáld újra.',csonka:'Most nem született használható terv. Próbáld újra.',elutasitva:'Claude ezt a kérést nem teljesítette. Próbáld újra.',
@@ -174,22 +174,23 @@ function beir(S,f){const m=S.meccs,a=S.adat,T=f.terv,mind=parba(m).flatMap(t=>S.
   nyitott.set(m.id,S);ment(S).then(ok=>ok&&rpc('ai_atveve',{p_id:f.id})).catch(()=>{})}
 
 // kezdőképernyő: egy gomb, és ha kell, a posztok és a hiányzók pontosítása
-const PV=[['C','center'],['B','bekk'],['K','kintről lövő'],['CB','center és bekk'],['CK','center és kintről lövő'],['BK','bekk és kintről lövő'],['M','mezőnyjátékos']];
 function indito(S){const m=S.meccs,A=S.A,van=!ures(norm(S.adat,m)),keves=parba(m).filter(t=>z(A?.csapatok[t]?.m)<3);S.be??={ki:new Set()};
   if(S.fut0){requestAnimationFrame(()=>figyel(S));return`<section class="indit" aria-busy="true"><h2>Készül a terv</h2><p>Claude most veti össze a két csapat és a játékosok számait. Ez nagyjából egy-két perc. Közben elmehetsz erről az oldalról: a kész tervet itt találod, amikor visszajössz.</p><div class="halad"><i></i></div></section>`}
-  const sor=(j,t)=>{const be=posztBe(j),ki=S.be.ki.has(j.id);return`<li${ki?' class="nincs"':''}><b>${esc(j.s)}</b><span>${esc(j.n||'név nélkül')}</span>${j.kapus?'<span class="halk">kapus</span>':`<select aria-label="${esc('Poszt: '+(j.n||''))}" data-m="poszt" data-j="${+j.id}"><option value="">${esc((p=>p?p+' (becslés)':'nincs egyértelmű')(Meccsek.posztSzo(j,A,true)))}</option>${PV.map(([k,n])=>`<option value="${k}"${be===k?' selected':''}>${n}</option>`).join('')}</select>`}<label class="chk"><input type="checkbox" data-m="nincs" data-j="${+j.id}"${ki?' checked':''}><span>Nem játszik</span></label></li>`};
+  // a saját csapatnál a hiányzó is jelölhető; az ellenfél összeállítása előre nem ismert, ott a legerősebb felállás számít
+  const ok=masik(m,S.adat.mi),fel=A?.csapatok[ok]?Meccsek.felallas(A.csapatok[ok]):[],lap=j=>Meccsek.lapSzo(j);
+  const sor=(j,t)=>{const be=Meccsek.posztBe(j,A),sajat=t!==ok,ki=sajat&&S.be.ki.has(j.id),sz=Meccsek.szamSzo(j,A);return`<li${ki?' class="nincs"':''}><b>${esc(j.s)}</b><span>${esc(j.n||'név nélkül')}${sz?`<small>a számok szerint ${esc(sz)}</small>`:''}</span>${!Meccsek.allithato(j,A)?`<span class="halk">${esc(Meccsek.posztSzo(j,A))}</span>`:`<select aria-label="${esc('Poszt: '+(j.n||''))}" data-m="poszt" data-j="${+j.id}"><option value="">${esc(lap(j)?lap(j)+' (adatlap)':'nincs megadva')}</option>${Object.entries(Meccsek.POSZT).map(([k,n])=>`<option value="${k}"${be===k?' selected':''}>${n}</option>`).join('')}</select>`}${sajat?`<label class="chk"><input type="checkbox" data-m="nincs" data-j="${+j.id}"${ki?' checked':''}><span>Nem játszik</span></label>`:`<span class="hetes">${fel.includes(j)?'Kezdő':''}</span>`}</li>`};
   return`${csapatok(S)}<section class="indit"><h2>${van?'Új terv készítése':'Készítsd el a meccstervet'}</h2>
     <p>Claude, egy mesterséges intelligencia összeveti a két csapat és a játékosok idei számait, és konkrét tervet ír: min múlik a meccs, ki mit csináljon, ki kit fogjon. Utána szabadon átírhatod.</p>
     ${van?'<p>A Claude által írt és a javaslatokból átvett pontok helyére újak kerülnek. Amit te írtál vagy átírtál, és a jegyzeted, megmarad.</p>':''}
     ${S.aihiba?`<p class="rossz" role="alert">${esc(S.aihiba)}</p>`:''}
     ${keves.length?`<p class="figy">Ehhez mindkét csapatnak legalább 3 lejátszott meccse kell. ${keves.map(t=>`${esc(nev(m,t))}: ${z(A?.csapatok[t]?.m)} meccs`).join(', ')}.</p>`:''}
+    ${fel.length&&!keves.length?`<p>Az ellenfél összeállítása előre nem ismert, ezért a terv a legerősebb felállásával számol: ${fel.map(j=>esc(`${j.s} ${j.n||'név nélkül'}`)).join(', ')}.</p>`:''}
     <div class="gombok"><button type="button" class="nagy" data-a="keszit"${keves.length||!A||mult(m)?' disabled':''}>Terv készítése</button>${van?'<button type="button" class="alt" data-a="olvas">Mégse</button>':'<button type="button" class="alt" data-a="szerk">Magam írom meg</button>'}</div>
-    ${A&&!keves.length?`<details class="posztok"${S.pnyit?' open':''}><summary>Posztok és hiányzók pontosítása</summary><p class="be">A posztokat a program a jegyzőkönyvi eseményekből becsüli. Ha valaki máshol játszik, vagy nem lesz ott a meccsen, itt jelezd. A megadott posztokat ez a böngésző megjegyzi.</p><div class="ket">${[S.adat.mi,masik(m,S.adat.mi)].map(t=>`<div><h3>${esc(nev(m,t))}</h3><ul class="posztl">${A.csapatok[t].jatekosok.filter(j=>j.u5).map(j=>sor(j,t)).join('')}</ul></div>`).join('')}</div></details>`:''}
+    ${A&&!keves.length?`<details class="posztok"${S.pnyit?' open':''}><summary>Posztok és hiányzók pontosítása</summary><p class="be">${A.utanpotlas?'A posztok a szövetségi adatlapról valók, és utánpótlásban gyakran elavultak. Ha valaki máshol játszik, állítsd át.':'A posztok a szövetségi adatlapról valók, ezért rögzítettek. Csak azt adhatod meg, ami ott hiányzik.'} A megadott posztokat ez a böngésző megjegyzi. A saját csapatodnál jelöld be, ki nem játszik.</p><div class="ket">${[S.adat.mi,ok].map(t=>`<div><h3>${esc(nev(m,t))}</h3><ul class="posztl">${A.csapatok[t].jatekosok.filter(j=>!j.el&&(j.u5||t===ok&&fel.includes(j))).map(j=>sor(j,t)).join('')}</ul></div>`).join('')}</div></details>`:''}
     <p class="note">Claude-nak a két csapat és a játékosok számait küldjük el, sapkaszámmal, nevek nélkül. A jegyzeteidet nem kapja meg.</p></section>`}
-const posztBe=j=>Meccsek.posztok()[j.id]||'';
-async function keszit(S){const m=S.meccs,ids=parba(m).flatMap(t=>S.A.csapatok[t].jatekosok).filter(j=>j.u5&&!j.kapus&&posztBe(j));S.aihiba='';S.pnyit=$('m-meccs').querySelector('.posztok')?.open;
+async function keszit(S){const m=S.meccs,sajat=new Set(S.A.csapatok[S.adat.mi].jatekosok.map(j=>j.id)),posztBe=j=>Meccsek.posztBe(j,S.A),ids=parba(m).flatMap(t=>S.A.csapatok[t].jatekosok).filter(posztBe);S.aihiba='';S.pnyit=$('m-meccs').querySelector('.posztok')?.open;
   S.fut0=new Date();rajzol(S);
-  try{await claude({b:m.b,m:m.id,mi:S.adat.mi,be:{ki:[...S.be.ki],poszt:Object.fromEntries(ids.map(j=>[j.id,posztBe(j)]))}})}
+  try{await claude({b:m.b,m:m.id,mi:S.adat.mi,be:{ki:[...S.be.ki].filter(i=>sajat.has(i)),poszt:Object.fromEntries(ids.map(j=>[j.id,posztBe(j)]))}})}
   catch(e){if(e?.message==='nincs_jogosultsag'){lejart();return}
     if(e?.message!=='mar_keszul'){S.fut0=null;S.aihiba=why(e)}}
   if(akt===S)rajzol(S)}
@@ -227,7 +228,7 @@ function utana(S){const m=S.meccs,a=S.adat,A=S.A,sz=S.sz,ok=masik(m,a.mi);
 
 // ---------------------------------------------------------------- műveletek
 function ir(S,e){const d=e.dataset,a=S.adat;
-  if(d.m==='poszt'){Meccsek.posztAd(+d.j,e.value);return}
+  if(d.m==='poszt'){Meccsek.posztAd(+d.j,e.value);const j=parba(S.meccs).flatMap(t=>S.A.csapatok[t].jatekosok).find(j=>j.id===+d.j),sm=e.closest('li').querySelector('small');if(sm&&j)sm.hidden=!Meccsek.szamSzo(j,S.A);return}
   if(d.m==='nincs'){e.checked?S.be.ki.add(+d.j):S.be.ki.delete(+d.j);e.closest('li').classList.toggle('nincs',e.checked);return}
   if(d.m==='p'){a.r[d.r][d.i].s=e.value;delete a.r[d.r][d.i].ai;no(e)}
   else if(['jegyzet','ertekeles','lenyeg'].includes(d.m)){a[d.m]=e.value;no(e)}
