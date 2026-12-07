@@ -5,7 +5,7 @@
 // A számokat itt, a program írja a tervhez: Claude csak hivatkozik rájuk. Ami számot mégis a szövegbe ír, az csak akkor marad, ha a hivatkozott tényekben szerepel.
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 
-const VALTOZAT = 5; // minden módosításnál eggyel több: a függvény címét megnyitva látszik, melyik változat fut a Supabase-ben
+const VALTOZAT = 6; // minden módosításnál eggyel több: a függvény címét megnyitva látszik, melyik változat fut a Supabase-ben
 const MODELL = "claude-opus-5-5";
 const IDO = 140_000; // az ingyenes Supabase-csomagban egy futás legfeljebb 150 másodperc
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -78,9 +78,17 @@ export function osszeallit(A: any, mi: number, ok: number, be: any, csoport = ""
       const poszt = posztja(j, A, be);
       if (hiany.has(j.id)) { hianyzik.push(`${az} (${poszt})`); continue; }
       jatekos[az] = j.id;
-      const o = j.o, f = j.f, m = o.m, keves = (db: number, min: number) => (db < min ? ", kevés adat" : "");
+      const o = j.o, f = j.f, m = o.m, L = A.liga.o, keves = (db: number, min: number) => (db < min ? ", kevés adat" : "");
       const mer = (k: string) => ({ t, j: j.id, f: k, v: [z(o[k]), m] });
-      sorok.push(`\n{${az}}${fel.includes(j.id) ? " LEGERŐSEBB HETES" : ""}: ${poszt}; ${m} meccs, az utolsó ötből ${j.u5}`);
+      // a formát és a helyzetenkénti arányt a program ítéli meg, Claude csak átveszi; a forma minden lövést tartalmaz, ezért csak az összes lövés arányához mérhető
+      const d = z(f.l) ? z(f.g) / f.l - z(o.g) / o.l : 0;
+      const forma = z(f.l) < 10 ? "kevés adat" : d >= .1 ? "most jobb formában van" : d <= -.1 ? "most gyengébb formában van" : "a szokásos formáját hozza";
+      const merve = (k: string) => {
+        if (o["l" + k] < (k === "P" ? 4 : 8)) return ", kevés adat";
+        const b = z(L["g" + k]) / L["l" + k], e = z(o["g" + k]) / o["l" + k] - b;
+        return `, a bajnoki átlag ${pc(b)}: ${e >= .05 ? "átlag fölött" : e <= -.05 ? "átlag alatt" : "átlagos"}`;
+      };
+      sorok.push(`\n{${az}}${fel.includes(j.id) ? " LEGERŐSEBB HETES" : ""}: ${poszt}; ${m} meccs, az utolsó ötből ${j.u5}${!j.kapus && forma.startsWith("most") ? `; ${forma.toUpperCase()}` : ""}`);
       if (j.kapus) {
         const b = z(o.v) + z(o.b), fb = z(f.v) + z(f.b);
         if (b) uj(`${az}.ved`, `a kaput eltaláló lövések ${pc(z(o.v) / b)}-át védi (${z(o.v)}/${b}${keves(b, 30)})`);
@@ -89,11 +97,8 @@ export function osszeallit(A: any, mi: number, ok: number, be: any, csoport = ""
         continue;
       }
       if (z(o.l)) uj(`${az}.gol`, `${z(o.g)} gól ${o.l} lövésből ${m} meccsen, a csapat góljainak ${pc(z(o.g) / (T.o.g || 1))}-a`, mer("g"));
-      for (const k of "AFCXTP") if (z(o["l" + k])) uj(`${az}.${k}`, `${HELYZET[k]} ${z(o["g" + k])} gól ${o["l" + k]} lövésből (${pc(z(o["g" + k]) / o["l" + k])}${keves(o["l" + k], k === "P" ? 4 : 8)})`);
-      if (z(f.l)) { // az idényhez mérést a program végzi el: a forma minden lövést tartalmaz, ezért csak az összes lövés arányához mérhető
-        const d = z(f.g) / f.l - z(o.g) / o.l, itelet = f.l < 10 ? "kevés adat" : d >= .1 ? "most jobb formában van" : d <= -.1 ? "most gyengébb formában van" : "a szokásos formáját hozza";
-        uj(`${az}.forma`, `legutóbbi ${f.m} meccsén minden helyzetből együtt ${z(f.g)} gól ${f.l} lövésből (${pc(z(f.g) / f.l)}), az egész idényben ${pc(z(o.g) / o.l)}: ${itelet}`);
-      }
+      for (const k of "AFCXTP") if (z(o["l" + k])) uj(`${az}.${k}`, `${HELYZET[k]} ${z(o["g" + k])} gól ${o["l" + k]} lövésből (${pc(z(o["g" + k]) / o["l" + k])}${merve(k)})`);
+      if (z(f.l)) uj(`${az}.forma`, `legutóbbi ${f.m} meccsén minden helyzetből együtt ${z(f.g)} gól ${f.l} lövésből (${pc(z(f.g) / f.l)}), az egész idényben ${pc(z(o.g) / o.l)}: ${forma}`);
       if (z(o.ki)) uj(`${az}.kiharcol`, `${o.ki} kiharcolt kiállítás és büntető ${m} meccsen: centerben ${z(o.hC)}, mezőnyben ${z(o.hF)} kiállítás, ${z(o.kiP)} büntető`, mer("ki"));
       if (z(o.k)) uj(`${az}.hiba`, `${o.k} személyi hiba ${m} meccsen: a center fogásakor ${z(o.kC)}, mezőnyben ${z(o.kF)} kiállítás, ${z(o.pf)} okozott büntető; ${z(o.k3)} meccsen jutott el a harmadikig`, mer("k"));
       if (z(o.tf) >= 5) uj(`${az}.tamhiba`, `${o.tf} támadóhiba ${m} meccsen`);
@@ -142,28 +147,30 @@ A kifejezések jelentése:
 - akció: lövés felállt támadásból; ziccer: megúszás, egyedül a kapussal szemben, jellemzően gyors indításból. A visszaúszás a ziccergólok ellen segít, az akciógólok ellen a lövők fogása;
 - támadóhiba: szabálytalanság támadásban (például a center ellöki a védőt), nem rossz passz vagy labdavesztés. Aki sokat vét, azzal szemben tiszta, kitartott védekezéssel lehet labdát nyerni;
 - személyi hiba: kiállítás vagy okozott büntető;
+- kiállítás a centernél: a center centerben harcolja ki, a bekk a center fogásakor kapja. A centerről ne írd, hogy „a center fogásakor harcol ki” valamit;
 - büntetővédés: a kapusok a kapura tartó büntetőknek átlagosan csak 13–19%-át védik, ezért az ilyen arány nem gyengeség.
 
 # Hogyan építsd fel a tervet
 Keresd meg azt a néhány dolgot, ami ezt a meccset eldöntheti, és abból indulj ki:
 - Hol találkozik a mi erősségünk az ő gyengéjükkel? Melyik centerünk támadja melyik bekkjüket, és mi történik, ha a bekkjük két személyi hibánál jár? A harmadik személyi hibával (kiállítás vagy okozott büntető) a játékos végleg kiszáll.
-- Kik a kintről eredményes lövőik, és kik lőnek sokat rossz aránnyal? Az előbbieket szorosan kell fogni, az utóbbiaknak hagyható a lövés. Nálunk kinek a lövését kell kijátszani, és ki lőjön kevesebbet? Ha valakitől elveszed a lövést, mondd meg, ki vállalja helyette.
-- Ki játssza be az emberelőnyeiket, és kinek a lövését zárja a hátrányvédekezésünk? Nálunk ki lőjön emberelőnyből?
-- Ki fogja a centerüket, és ki váltja, ha kiállításokat szed össze? Mindkettőt nevezd meg. Elsőként az fogja, aki ezt a szerepet eddig is játszotta, vagy akit az edző bekknek adott meg. Aki ritkán fog centert, annak azért kevés a kiállítása a center fogásakor, mert ritkán van ott: ez nem bizonyítja, hogy jól fogná. Beugrónak jó lehet, de ezt ne a kevés kiállítással indokold. Utánpótlásban a center is beugorhat bekknek és a bekk centernek.
+- Kik a kintről eredményes lövőik, és kik lőnek sokat rossz aránnyal? Az előbbieket szorosan kell fogni, az utóbbiaknak hagyható a lövés. Nálunk kinek a lövését kell kijátszani, és ki lőjön kevesebbet? Ha valakitől elveszed a lövést, mondd meg, ki vállalja helyette. Ha a kijelölt lövő most gyengébb formában van, mondd ki, és nevezz meg mellé valakit, akire át lehet váltani. Ez olyan legyen, aki abból a helyzetből nem lő átlag alatt; ha nincs ilyen, maradjon a kijelölt lövő, vagy menjen centerbe a labda.
+- Ki játssza be az emberelőnyeiket, és kinek a lövését zárja a hátrányvédekezésünk? Nálunk ki lőjön emberelőnyből, és ki a következő, ha a kijelölt lövő most gyengébb formában van? Itt olyat is megnevezhetsz, aki jobb formában van, de emberelőnyből még kevés lövése volt.
+- Ki fogja a centerüket, és ki váltja, ha kiállításokat szed össze? Mindkettőt nevezd meg, és ha mindketten több meccsen eljutottak a harmadik személyi hibáig, egy harmadikat is, beugrónak. Elsőként az fogja, aki ezt a szerepet eddig is játszotta, vagy akit az edző bekknek adott meg. Aki ritkán fog centert, annak azért kevés a kiállítása a center fogásakor, mert ritkán van ott: ez nem bizonyítja, hogy jól fogná. Beugrónak jó lehet, de ezt ne a kevés kiállítással indokold. Utánpótlásban a center is beugorhat bekknek és a bekk centernek.
 - A párosításban posztot poszttal állíts szembe: a centerükre bekk, a legeredményesebb szélsőjükre és hátsójukra jól védekező szélső vagy hátsó jusson. A fogó játékos kevés személyi hibája és sok labdaszerzése, blokkja jó jel.
 
 Mielőtt leírsz egy pontot, ellenőrizd:
 - Ez erről az ellenfélről és ezekről a játékosokról szól? Ami bármelyik meccsre igaz lenne („türelmesen járassátok a labdát”, „ne kapkodjatok”, „ne adjatok könnyű emberhátrányt”), azt hagyd ki, vagy kösd névhez és helyzethez.
 - Tényleg alátámasztja minden hivatkozott tény? Az indoklás csak ebből következtessen.
 - Nem mond ellent egy másik pontnak vagy párosításnak? Akinek a lövését az egyik helyen meghagyjuk, azt ugyanabban a helyzetben máshol ne kelljen zárni. Akcióból és emberelőnyből lehet eltérő a feladat, de akkor derüljön ki, miért.
+- Jól hasonlítod az arányokat? Hogy valaki egy helyzetből jól vagy rosszul lő-e, azt a tény végén álló ítélet mondja meg (átlag fölött, átlagos, átlag alatt). Különböző helyzetek arányát ne mérd egymáshoz: emberelőnyből mindenki könnyebben lő gólt, mint akcióból.
 - Figyelembe vetted a formát? Hogy valaki jobb vagy gyengébb formában van-e, azt a forma tény végén álló ítélet mondja meg; mást ne állíts róla. A forma minden lövést együtt tartalmaz, ezért külön az akció- vagy emberelőny-lövések formájáról ne írj, és ne mérd egy-egy helyzet arányához.
 - Akkora a szó, amekkora a szám? „Gyakran” vagy „biztosan” csak akkor álljon, ha a tény ezt mutatja: tizennégy meccsből kettő nem gyakori, az átlagos büntetőarány nem biztos. Ahol ketten egyformán jók, ne emeld ki csak az egyiket.
 - Ha centerbe kéred a labdát, derüljön ki, mi a cél: lövés, vagy kiállítás kiharcolása. Ezt a centerből lőtt gólok aránya és a kiharcolt kiállítások döntik el.
 - Ha az ellenfélnek két centere van, mindkettőre legyen feladat a védekezésben vagy a párosításban.
-- Ha egy játékosnak két feladatot adsz (például center és beugró bekk), derüljön ki, ki veszi át közben a másikat.
+- Ha egy játékosnak két feladatot adsz (például center és beugró bekk, vagy center és kinti lövő), mondd ki, ki veszi át közben a másikat: ha a centerünk kijön lőni, ki megy be centerbe.
 
 Óvatosan a kis számokkal: ahol „kevés adat” áll, arra ne építs teendőt. A „tartós eltérés” jelzésű csapatszám az eddigi meccsek alapján a következő meccsen is várható, a többi csapatonkénti gólátlag inkább csak háttér.
-Csak azt állítsd, ami a tényekből következik. A játékos oldaláról csak annyit tudsz, amennyit a posztja mond. Nem tudod, ki balkezes, milyen gyors vagy magas, milyen figurákat játszik a csapat és ki sérült, ezért ilyet ne írj.
+Csak azt állítsd, ami a tényekből következik. A játékos oldaláról csak annyit tudsz, amennyit a posztja mond. Nem tudod, ki balkezes, milyen gyors vagy magas, milyen figurákat játszik a csapat és ki sérült, ezért ilyet ne írj. A kapus helyezkedéséről sincs adat, arra se adj tanácsot.
 
 # A válasz mezői
 - lenyeg: két-három mondat arról, min múlik a meccs és mi a fő gondolat.
@@ -176,7 +183,7 @@ A karakterszám a jelekkel együtt értendő, a nevek nélkül.
 
 # Írásmód
 - Természetes, tiszta magyar vízilabda-nyelv, teljes, gördülékeny mondatok. A csapatnak tegező többes számban szólj („játsszátok”, „zárjátok”), egy megnevezett játékosról harmadik személyben („fogja”, „lépjen ki”).
-- A játékosokat a szövegben kapcsos zárójeles jellel nevezd meg, például {E11}. A jel helyére a program a nevet és a sapkaszámot írja, ezért a jelhez ne tegyél toldalékot és sapkaszámot, és úgy fogalmazz, hogy a név ragozatlan maradjon: „A centerük {E11}: előtte zárjatok.”, „{E4} ellen”, „{M11} lövését”. A név után ne álljon „játékost” vagy hasonló toldalékpótló szó.
+- A játékosokat a szövegben kapcsos zárójeles jellel nevezd meg, például {E11}. A jel helyére a program a nevet és a sapkaszámot írja, ezért a jelhez ne tegyél toldalékot és sapkaszámot, és úgy fogalmazz, hogy a név ragozatlan maradjon: „A centerük {E11}: előtte zárjatok.”, „{E4} ellen”, „{M11} lövését”. A név után ne álljon „játékost” vagy hasonló toldalékpótló szó: nem „A centerüket, {E11} játékost, {M2} fogja”, hanem „{M2} fogja a centerüket: {E11} előtt zárjon”.
 - Ügyelj rá, kié a center: az ellenfél bekkje a mi centerünket fogja („a centerünket fogó {E4}”), a mi bekkünk az övékét („a centerüket fogó {M2}”).
 - Statisztikai számot ne írj a szövegbe (a szabályra utaló „két személyi hibánál” rendben van, betűvel). A hivatkozott tények szövegét a program minden pont alá kiírja. Tényazonosítót csak a tenyek mezőbe írj.
 - Az ellenőrzésedről ne írj a tervbe (például „ez összhangban van a másik feladattal”): az edzőnek csak a teendő és az oka kell.`;
@@ -196,6 +203,7 @@ export const SEMA = {
 
 // ---------------------------------------------------------------- ellenőrzés
 // Egy szövegben csak létező játékos és a megadott tényekben szereplő szám maradhat. A felállás (3-3) és a távolság, idő (2 méter, 30 másodperc) nem statisztika.
+const tiszta = (x: unknown) => String(x || "").replace(/(\{[^}]*\}) játékost(?!\p{L})/gu, "$1").trim(); // a név után álló toldalékpótló szó kimarad
 const szamok = (s: string) => s.replace(/\{[^}]*\}/g, " ").replace(/\b\d(?:[-–]\d)+\b/g, " ").replace(/\d+\s*-?(?:méter|másodperc|perc|negyed)/g, " ").match(/\d+(?:,\d+)?/g) || [];
 export function ellenoriz(v: Record<string, unknown>, tenyek: Record<string, Teny>, jatekos: Record<string, number>) {
   const kiesett: string[] = [];
@@ -210,17 +218,17 @@ export function ellenoriz(v: Record<string, unknown>, tenyek: Record<string, Ten
   const mind = Object.keys(tenyek), r: Record<string, unknown[]> = {};
   for (const [k, c] of Object.entries(RESZEK)) {
     r[c] = lista(v[k]).flatMap((p) => {
-      const ids = [...new Set<string>(lista(p.tenyek).map((x) => String(x).replace(/[{}]/g, "")).filter((x) => Object.hasOwn(tenyek, x)))].slice(0, 4), s = String(p.teendo || "").trim();
+      const ids = [...new Set<string>(lista(p.tenyek).map((x) => String(x).replace(/[{}]/g, "")).filter((x) => Object.hasOwn(tenyek, x)))].slice(0, 4), s = tiszta(p.teendo);
       if (!s || !ids.length || !rendben(s, ids)) { kiesett.push(s); return []; }
       const m = ids.map((i) => tenyek[i].m).find(Boolean);
-      return [{ s, i: mondatok(String(p.miert || ""), ids), t: ids.map((i) => ({ ki: i.split(".")[0], s: tenyek[i].s })), ...(m ? { m } : {}) }];
+      return [{ s, i: mondatok(tiszta(p.miert), ids), t: ids.map((i) => ({ ki: i.split(".")[0], s: tenyek[i].s })), ...(m ? { m } : {}) }];
     }).slice(0, 5);
   }
   const parok = lista(v.parositas).flatMap((p) => {
-    const [e, s] = [p.ellenfel, p.sajat].map((x) => String(x || "").replace(/[{}]/g, "")), j = String(p.hogyan || "").replace(/[\s(]+$/, "").trim();
+    const [e, s] = [p.ellenfel, p.sajat].map((x) => String(x || "").replace(/[{}]/g, "")), j = tiszta(p.hogyan).replace(/[\s(]+$/, "");
     return e[0] === "E" && Object.hasOwn(jatekos, e) ? [{ ok: e, mi: s[0] === "M" && Object.hasOwn(jatekos, s) ? s : null, j: rendben(j, []) ? j : "" }] : [];
   }).slice(0, 8);
-  return { terv: { lenyeg: mondatok(String(v.lenyeg || ""), mind), r, parok, jatekos }, kiesett };
+  return { terv: { lenyeg: mondatok(tiszta(v.lenyeg), mind), r, parok, jatekos }, kiesett };
 }
 
 // ---------------------------------------------------------------- Claude
