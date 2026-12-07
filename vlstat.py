@@ -24,6 +24,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import dashboard
+import felkeszules
 from rules import EVENTS, HU, OFFICIAL_FIELD, PLAYER_FIELDS, TEAM_EVENTS, TEAM_FIELDS
 
 API = "https://ivr.waterpolo.hu/api/public"
@@ -61,10 +62,16 @@ def team_brief(ct):
     return {"id": ct["id"], "name": ct["name"], "club": (ct.get("club") or {}).get("name")}
 
 
+def place(f):
+    """Helyszín: a város csak akkor kell elé, ha az uszoda nevében nincs benne."""
+    city, name = (f.get("city") or "").strip(), (f.get("name") or "").strip()
+    return name if city.lower() in name.lower() else ", ".join(x for x in (city, name) if x)
+
+
 def fetch_games(comp_id: int, refresh: bool):
     """A bajnokság összes meccse (a lista mindig frissül, hogy az új eredmények bekerüljenek)."""
     def f():
-        d = get_json(f"games?filter[competition_id]={comp_id}&per_page=500&include=competitionGroup")
+        d = get_json(f"games?filter[competition_id]={comp_id}&per_page=500&include=competitionGroup,competitionRound,facility")
         return [{
             "id": g["id"], "start": g["start_date_time"], "status": g["status"],
             "group_id": g["competition_group_id"],
@@ -74,6 +81,10 @@ def fetch_games(comp_id: int, refresh: bool):
             "home_score": g["home_team_score"], "away_score": g["away_team_score"],
             "home_points": g["home_team_point"], "away_points": g["away_team_point"],
             "report_pdf": g["match_report_attachment_url"],
+            # a következő meccsekhez: helyi idő (az IVR UTC-jelöléssel adja, de már átszámolva), helyszín, forduló
+            "local": (g.get("start_date_time_in_location_time_zone") or "")[:16], "no_time": g.get("is_without_start_time"),
+            "postponed": g.get("is_postponed"), "round": (g.get("competitionRound") or {}).get("name") or "",
+            "place": place(g.get("facility") or {}),
         } for g in d["data"]]
     return cached(f"games_{comp_id}.json", f, True)
 
@@ -323,7 +334,8 @@ def process_competition(comp, games, team, refresh, comps_meta):
     if all_unknown:
         print("  FIGYELEM, ismeretlen eseménykódok (nem számoltuk):", dict(all_unknown))
     return {"id": cid, "name": comp_name, "cat": category(comp), "games": len(league), "teams": len(tnames),
-            "diff_games": bad, "diffs": len(total_diffs), "failed": failed, "unknown": dict(all_unknown)}
+            "diff_games": bad, "diffs": len(total_diffs), "failed": failed, "unknown": dict(all_unknown),
+            "edzoi": felkeszules.csomag(comp, games, league) if felkeszules.kell(comp) else None}
 
 
 def main():
@@ -357,6 +369,8 @@ def main():
         if info:
             infos.append(info)
 
+    edzoi = {i["id"]: i["edzoi"] for i in infos}
+    felkeszules.ment([edzoi.get(c["id"]) or felkeszules.csomag(c, lists[c["id"]], []) for c in comps if felkeszules.kell(c)])
     site = dashboard.build_site(OUT, infos)
     print(f"\nKész: {len(infos)} bajnokság, {sum(i['games'] for i in infos)} meccs.")
     tot_bad = sum(i["diff_games"] for i in infos)

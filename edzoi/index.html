@@ -16,7 +16,9 @@
 <body>
 <header class="pool"><div class="wrap">
   <div class="bar"><a href="../">Vízilabda statisztika</a><span id="who" hidden><span id="mail"></span><button id="out" class="link" type="button">Kilépés</button></span><button class="theme" type="button" aria-pressed="false" aria-label="Sötét mód" title="Világos vagy sötét mód"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button></div>
-  <h1>Edzői felület</h1>
+  <h1 id="cim">Edzői felület</h1>
+  <div id="fej" hidden></div>
+  <nav id="ful" hidden aria-label="Nézetek"><a href="#meccsek">Meccsek</a><a href="#kerelmek">Kérelmek</a></nav>
 </div></header>
 <main class="wrap">
   <p id="msg" role="status" aria-live="polite" hidden></p>
@@ -52,7 +54,14 @@
   <section id="v-fuggoben" hidden><h2>A kérelmed elbírálás alatt van</h2><p>Nézz vissza később: a döntés itt jelenik meg. Addig nincs más teendőd.</p></section>
   <section id="v-elutasitva" hidden><h2>A kérelmedet nem fogadtuk el</h2><p>Az edzői felülethez most nincs hozzáférésed.</p></section>
   <section id="v-visszavonva" hidden><h2>A hozzáférésed megszűnt</h2><p>Az edzői felülethez már nincs hozzáférésed.</p></section>
-  <section id="v-jovahagyva" hidden><h2>Van hozzáférésed</h2><p>A következő meccsek elemzése és a meccsterv itt jelenik meg, amint elkészül.</p></section>
+
+  <div id="v-meccsek" hidden>
+    <h2>Következő meccsek</h2>
+    <div class="szur"><label for="m-baj">Bajnokság</label><select id="m-baj"></select><label for="m-keres">Csapat</label><input id="m-keres" type="search" autocomplete="off" maxlength="60"></div>
+    <div id="m-lista"></div>
+    <p id="m-friss" class="note"></p>
+  </div>
+  <div id="v-meccs" hidden><a class="vissza" href="#meccsek">Minden meccs</a><div id="m-meccs"></div></div>
 
   <section id="v-admin" hidden><h2>Kérelmek</h2><div class="seg" id="szuro" role="group" aria-label="Szűrés állapot szerint"></div><ul id="lista"></ul></section>
 
@@ -63,6 +72,7 @@
 </main>
 <footer class="wrap"><a href="adatkezeles.html">Adatkezelési tájékoztató</a></footer>
 <script src="supabase.js"></script>
+<script src="meccsek.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

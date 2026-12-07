@@ -24,7 +24,11 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      EDZOI_FELTOLTO_KULCS: ${{ secrets.EDZOI_FELTOLTO_KULCS }}
     timeout-minutes: 240      # az első futás (üres gyorsítótár) kb. 1 óra, utána néhány perc
+    outputs:
+      edzoi: ${{ steps.edzoi.outcome }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +46,13 @@ jobs:
       - name: Adatok letöltése és számítás (az aktuális szezon összes bajnoksága)
         run: python -u vlstat.py --team "$TEAM"
 
+      # a következő meccsek és a csapatszámok a védett adatbázisba (edzoi/BEALLITAS.md, 5. pont); a nyilvános oldalra nem kerülnek
+      - name: Edzői adatok feltöltése
+        id: edzoi
+        if: env.EDZOI_FELTOLTO_KULCS != ''
+        continue-on-error: true   # hiba esetén is frissüljön a nyilvános oldal; a hibát az utolsó feladat jelzi
+        run: python -u felkeszules.py
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: output/site
@@ -55,3 +66,10 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  edzoi:
+    needs: [build, deploy]
+    if: needs.build.outputs.edzoi == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::error::Az edzői adatok feltöltése nem sikerült, lásd a build feladat naplóját." && exit 1

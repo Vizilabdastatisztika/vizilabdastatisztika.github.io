@@ -85,11 +85,12 @@ A közzétett oldal megnyitásait saját számláló méri (`szamlalo/`: Cloudfl
 
 ## Edzői felület (belépéssel)
 
-Az `edzoi/` mappa a nyilvános oldal mellett egy belépéshez kötött részt ad (`/edzoi/`): regisztráció és jelszavas belépés, hozzáférés-kérelem, kézi jóváhagyás az admin oldalon. A háttere Supabase; a jogosultságot az adatbázis ellenőrzi (`edzoi/schema.sql`). Csak akkor kerül ki az oldalra, ha az `edzoi/config.json` ki van töltve. Beállítás: [edzoi/BEALLITAS.md](edzoi/BEALLITAS.md).
+Az `edzoi/` mappa a nyilvános oldal mellett egy belépéshez kötött részt ad (`/edzoi/`): regisztráció és jelszavas belépés, hozzáférés-kérelem, kézi jóváhagyás az admin oldalon. A háttere Supabase; a jogosultságot az adatbázis ellenőrzi (`edzoi/schema.sql`). A jóváhagyott edzők a következő, hivatalosan kiírt meccseket és a két csapat összehasonlítását látják: forma, egymás elleni és közös ellenfelek elleni eredmények, gólok helyzet szerint, 17 mutató a mezőnyhöz mérve, negyedek. Bajnokságok: OB I, valamint az országos ifjúsági, serdülő és gyermek A1, mindkét ágon. Az adatot a `felkeszules.py` számolja, és a napi futás a védett adatbázisba tölti fel; a nyilvános oldalra nem kerül. Csak akkor kerül ki az oldalra, ha az `edzoi/config.json` ki van töltve. Beállítás: [edzoi/BEALLITAS.md](edzoi/BEALLITAS.md).
 
 ## Fájlok
 
 - `vlstat.py`: letöltés, számítás, export
 - `rules.py`: eseménykódok, statisztikai mezők, pontsúlyok (itt kell módosítani, ha a szabály változik)
+- `felkeszules.py`: az edzői felület adatai (következő meccsek, csapat-összehasonlítás) és a feltöltésük
 - `data/cache/`: letöltött, személyes adatoktól megtisztított meccsadatok (nincs a repóban)
 - `.github/workflows/frissites.yml`: napi automatikus frissítés és közzététel

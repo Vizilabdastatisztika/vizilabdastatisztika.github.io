@@ -1,9 +1,9 @@
 // Edzői felület: regisztráció, jelszavas belépés, hozzáférés-kérelem, admin elbírálás.
 // A jogosultságot az adatbázis ellenőrzi (schema.sql); ez a fájl csak megjeleníti, amit a kiszolgáló visszaad.
 (async()=>{
-const $=id=>document.getElementById(id);
-const VIEWS=['tolt','nincs','hiba','belepes','regisztracio','kerelem','fuggoben','elutasitva','visszavonva','jovahagyva','admin','fiok'];
-const show=(...v)=>{for(const x of VIEWS)$('v-'+x).hidden=!v.includes(x)};
+const $=id=>document.getElementById(id),CIM=document.title;
+const VIEWS=['tolt','nincs','hiba','belepes','regisztracio','kerelem','fuggoben','elutasitva','visszavonva','meccsek','meccs','admin','fiok'];
+const show=(...v)=>{for(const x of VIEWS)$('v-'+x).hidden=!v.includes(x);const m=v.includes('meccs');$('fej').hidden=!m;$('cim').hidden=m;if(!m)document.title=CIM};
 const say=(t,err)=>{const m=$('msg');m.hidden=!t;m.textContent=t||'';m.className=err?'err':''};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const NAMES={fuggoben:'Függőben',jovahagyva:'Jóváhagyva',elutasitva:'Elutasítva',visszavonva:'Visszavonva'};
@@ -19,20 +19,34 @@ const rpc=async(f,a)=>{const{data,error}=await sb.rpc(f,a);if(error)throw error;
 // gombot tilt, amíg a művelet fut, és kiírja a hibát
 const busy=async(root,job)=>{const b=[...root.querySelectorAll('button')];b.forEach(x=>x.disabled=true);say('');try{await job()}catch(e){say(why(e),true)}finally{b.forEach(x=>x.disabled=false)}};
 
-let filter='fuggoben';$('kapcsolat').textContent=cfg.kapcsolat||'';
+let filter='fuggoben',allapot=null;Meccsek.init(rpc);$('kapcsolat').textContent=cfg.kapcsolat||'';
 async function refresh(){
   const{data:{session}}=await sb.auth.getSession();
-  $('who').hidden=!session;$('mail').textContent=session?.user.email||'';
+  allapot=null;$('ful').hidden=true;$('who').hidden=!session;$('mail').textContent=session?.user.email||'';
   if(!session){show('belepes');return}
   let s;try{s=await rpc('sajat_allapot')}catch(e){show('hiba');return}
   if(!s.ervenyes){await sb.auth.signOut({scope:'local'});$('who').hidden=true;show('belepes');say('Lejárt a belépésed. Lépj be újra.',true);return}
-  if(s.admin){show('admin','fiok');await list();return}
+  if(s.admin||s.allapot==='jovahagyva'){allapot=s;$('ful').hidden=!s.admin;if(s.admin)rpc('admin_kerelmek').then(jelez,()=>{});await nezet();return}
   show(s.allapot||'kerelem','fiok');
 }
 
+// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>, kerelmek (csak admin)
+async function nezet(){
+  if(!allapot)return;
+  const h=location.hash.slice(1),[v,b,m]=h.split('-'),adm=allapot.admin&&v==='kerelmek';
+  for(const a of $('ful').children)(a.hash==='#kerelmek')===adm?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  if(adm){show('admin','fiok');await list();return}
+  try{
+    if(v==='meccs'){if(await Meccsek.meccs(b,m)){if(location.hash.slice(1)===h){show('meccs');scrollTo(0,0)}return}say('Ez a meccs már nincs a kiírtak között.')}
+    await Meccsek.lista();if(location.hash.slice(1)===h)show('meccsek','fiok');
+  }catch(e){if(e?.message==='nincs_jogosultsag'){allapot=null;await refresh()}else show('hiba')}
+}
+
+// értesítő levél nincs, ezért a fül mutatja a függő kérelmek számát
+const jelez=rows=>{const n=rows.filter(r=>r.allapot==='fuggoben').length;$('ful').lastElementChild.textContent=n?`Kérelmek (${n})`:'Kérelmek'};
 async function list(){
   let rows;try{rows=await rpc('admin_kerelmek')}catch(e){say(why(e),true);return}
-  const seg=$('szuro'),ul=$('lista');seg.replaceChildren();ul.replaceChildren();
+  jelez(rows);const seg=$('szuro'),ul=$('lista');seg.replaceChildren();ul.replaceChildren();
   for(const[k,n]of Object.entries(NAMES)){const b=el('button','',`${n} (${rows.filter(r=>r.allapot===k).length})`);b.type='button';b.setAttribute('aria-pressed',k===filter);b.onclick=()=>{filter=k;list()};seg.append(b)}
   const vis=rows.filter(r=>r.allapot===filter);
   if(!vis.length)ul.append(el('li','',filter==='fuggoben'?'Nincs elbírálásra váró kérelem.':'Nincs ilyen kérelem.'));
@@ -65,8 +79,10 @@ $('uj').onclick=()=>{say('');show('regisztracio');$('r-email').focus()};
 $('van').onclick=()=>{say('');show('belepes');$('email').focus()};
 $('f-kerelem').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{
   await rpc('kerelem_bekuldes',{p_nev:$('nev').value,p_klub:$('klub').value,p_indok:$('indok').value,p_elfogadva:$('ok').checked});await refresh()})};
-$('out').onclick=async()=>{say('');await sb.auth.signOut({scope:'local'});await refresh()};
+const ki=async()=>{await sb.auth.signOut({scope:'local'});Meccsek.ures();history.replaceState(null,'',location.pathname);await refresh()};
+$('out').onclick=()=>{say('');ki()};
+addEventListener('hashchange',()=>{say('');nezet()});
 $('ujra').onclick=()=>{show('tolt');refresh()};
-$('torol').onclick=()=>{if(confirm('Biztosan törlöd a fiókodat? Ezt nem lehet visszavonni.'))busy($('v-fiok'),async()=>{await rpc('fiok_torles');await sb.auth.signOut({scope:'local'});$('d-torles').open=false;await refresh();say('A fiókodat töröltük.')})};
+$('torol').onclick=()=>{if(confirm('Biztosan törlöd a fiókodat? Ezt nem lehet visszavonni.'))busy($('v-fiok'),async()=>{await rpc('fiok_torles');$('d-torles').open=false;await ki();say('A fiókodat töröltük.')})};
 await refresh();
 })();

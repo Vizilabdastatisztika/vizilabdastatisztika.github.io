@@ -2,7 +2,7 @@
 
 Regisztráció e-mail-címmel és jelszóval, hozzáférés-kérelem, kézi jóváhagyás az admin oldalon. Levélküldő nem kell. Az oldal csak akkor kerül ki, ha a `config.json` minden mezője ki van töltve.
 
-**Titkos, soha ne kerüljön a repóba vagy üzenetbe:** az adatbázis jelszava és a Supabase „secret” / „service_role” kulcsa. A repó nyilvános.
+**Titkos, soha ne kerüljön a repóba vagy üzenetbe:** az adatbázis jelszava, a Supabase „secret” / „service_role” kulcsa és a feltöltő kulcs (`vlf_…`). A repó nyilvános.
 **Nyilvános, mehet a `config.json`-ba:** a projekt címe (Project URL) és a „publishable” (régebbi nevén „anon”) kulcs.
 
 ## 1. Supabase-projekt
@@ -38,6 +38,16 @@ insert into edzoi.admins select id from auth.users where email = 'A_TE_CIMED';
 ```
 
 Az eredmény egy beszúrt sor. Csak akkor futtasd, ha a regisztráció neked sikerült: ha a felület szerint a címeddel már van fiók, azt más hozta létre, és előbb törölni kell (Authentication → Users). Frissítsd az oldalt: a kérelmek listája jelenik meg. Admin jogot csak innen lehet adni, a weboldalról nem.
+
+## 5. Napi feltöltés
+
+A következő meccseket és a csapatszámokat a napi GitHub-futás tölti fel az adatbázisba. Ehhez saját kulcsa van, amellyel csak ezt az egy táblát lehet felülírni: olvasni vagy felhasználót kezelni nem lehet vele.
+
+1. SQL Editor: `select edzoi.uj_feltolto_kulcs();` A kapott `vlf_…` kulcs csak egyszer látszik.
+2. GitHub-repó → **Settings → Secrets and variables → Actions → New repository secret**. Név: `EDZOI_FELTOLTO_KULCS`, érték: a kulcs.
+3. **Actions → Kimutatás frissítése → Run workflow**.
+
+Kulcscsere: ugyanez újra; a régi kulcs azonnal megszűnik. Ha nincs beállítva kulcs, a feltöltés kimarad, a nyilvános oldal attól még frissül.
 
 ## Használat
 
