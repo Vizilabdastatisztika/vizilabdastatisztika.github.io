@@ -7,6 +7,7 @@ a napi futás a védett adatbázisba tölti fel, ahonnan csak a jóváhagyott ed
     python felkeszules.py      # feltöltés; a kulcs az EDZOI_FELTOLTO_KULCS környezeti változóban (lásd edzoi/BEALLITAS.md)
 """
 import json
+import math
 import os
 import re
 import sys
@@ -48,6 +49,16 @@ MUTATOK = [
     ("Büntető és labdabiztonság", "Támadóhiba", "o.tf", (), -1, ""),
     ("Büntető és labdabiztonság", "Megnyert ráúszás", "o.cs", (), 1, ""),
 ]
+
+
+# Jelzések: miben tér el egy csapat a bajnoki átlagtól annyira, hogy az várhatóan a következő meccsen is látszik. (számláló, nevező), mint fent.
+JELZESEK = {
+    **{"kap_" + k: ("p.g" + k, ()) for k in "AXTPCF"}, **{"lo_" + k: ("o.g" + k, ()) for k in "AXTPCF"},
+    "kiall": ("o.k", ()), "kihar": ("p.k", ()), "okbunt": ("o.pf", ()), "kihbunt": ("p.pf", ()), "szerzes": ("o.ta", ()),
+    "kapus": ("p.g", ("p.g", "p.v")), "elony": ("o.gX", ("p.k",)), "hatrany": ("p.gX", ("o.k",)),
+}
+KUSZOB = 1.5      # ennyi szórásnyi eltéréstől jelzés
+MIN_MECCS = 5     # ennyi meccs alatt nincs jelzés
 
 
 def kell(comp) -> bool:
@@ -125,37 +136,191 @@ def mutatok(csapatok):
     return ki
 
 
+def jelzes(t, liga, kulcs):
+    """[számláló, nevező, bajnoki átlag, eltérés szórásban] vagy None. Darabszámnál Poisson-, aránynál binomiális szórással."""
+    szl, nevezo = JELZESEK[kulcs]
+    f = lambda x, k: x[k[0]][k[2:]]
+    n = sum(f(t, k) for k in nevezo) if nevezo else t["m"]
+    ln = sum(f(liga, k) for k in nevezo) if nevezo else liga["m"]
+    c = f(liga, szl) / ln if ln else 0
+    var = n * c * (1 - c if nevezo else 1)
+    if t["m"] < MIN_MECCS or var <= 0:
+        return None
+    return [f(t, szl), n, round(c, 4), round((f(t, szl) - n * c) / math.sqrt(var), 2)]
+
+
+def ures():
+    return {"m": 0, "o": Counter(), "p": Counter()}
+
+
+def hozzaad(t, sajat, ellen):
+    t["m"] += 1
+    t["o"].update(sajat)
+    t["p"].update(ellen)
+
+
+def jatekos_szamok(d, stat):
+    """Egy meccs játékosai csapatonként: {csapat: {játékos: (név, sapka, számok)}}, az ötösdobás-párbaj nélkül (a pont az IVR-é, azzal együtt)."""
+    gp = {p["game_player_id"]: p["player_id"] for p in d["players"]}
+    c = defaultdict(Counter)
+    for e in d["events"]:
+        code, p = e["code"] or "", e["player_id"]
+        if (e["period"] or 0) > 4:
+            continue
+        loves = len(code) == 2 and code[0] in "GSM" and code[1] in TIPUSOK
+        if p:
+            if code == "PF" or code in KIALLITAS:
+                c[p]["k"] += 1
+            elif code in EGYEB:
+                c[p][EGYEB[code]] += 1
+            elif code in ("ER", "PR"):
+                c[p]["ki"] += 1
+            elif loves:
+                c[p]["l"] += 1
+                c[p]["l" + code[1]] += 1
+                if code[0] == "G":
+                    c[p]["g"] += 1
+                    c[p]["g" + code[1]] += 1
+        kapus = gp.get(e["gk_game_player_id"])
+        if kapus and loves and code[0] in "GS":
+            k = "v" if code[0] == "S" else "b"
+            c[kapus][k] += 1
+            if code[1] == "P":
+                c[kapus][k + "P"] += 1
+    jelolt = {p["team_id"] for p in d["players"] if p["played"]}  # ha egy csapatnál senki nincs játszottnak jelölve, az eseményekből derül ki
+    ki = defaultdict(dict)
+    for p in d["players"]:
+        i = p["player_id"]
+        if p["played"] or (p["team_id"] not in jelolt and c[i]):
+            c[i]["m"] = 1
+            c[i]["k3"] = int(c[i]["k"] >= 3)
+            c[i]["pt"] = round(stat.get(i, {}).get("points", 0), 2)
+            ki[p["team_id"]][i] = (p["name"], p["cap"], c[i])
+    return ki
+
+
+def jatekosok(meccsek):
+    """Egy csapat játékosai. meccsek: időrendben {játékos: (név, sapka, számok)}. u5: hányon játszott az utolsó öt meccsből, f: az utolsó öt számai."""
+    ki = {}
+    for i, ms in enumerate(meccsek):
+        for pid, (nev, sapka, s) in ms.items():
+            j = ki.setdefault(pid, {"id": pid, "o": Counter(), "f": Counter(), "u5": 0})
+            j["n"], j["s"] = nev, sapka
+            j["o"].update(s)
+            if i >= len(meccsek) - 5:
+                j["u5"] += 1
+                j["f"].update({k: s[k] for k in ("m", "g", "l", "k", "ki", "v", "b", "pt")})
+    for j in ki.values():
+        j["kapus"] = j["o"]["v"] + j["o"]["b"] > sum(j["o"][k] for k in ("l", "k", "ki", "tf"))  # a beugró mezőnyjátékos nem kapus
+        for k in ("o", "f"):
+            j[k] = {a: round(b, 2) for a, b in j[k].items() if b}
+    return sorted(ki.values(), key=lambda j: (-j["u5"], -j["o"].get("pt", 0), j["id"]))
+
+
+def proba(bajnoksagok):
+    """Beválnak-e a jelzések? Minden meccs előtt csak az addigi meccsekből számol, és megnézi, mi történt a meccsen.
+    Csapatjelzés: [tényleges / bajnoki átlag, esetek] felfelé (f) és lefelé (l) térő csapatokra."""
+    cs = {k: {"f": [0, 0.0, 0], "l": [0, 0.0, 0]} for k in JELZESEK}
+    gol, har, kip, alap, keret = [0, 0, 0], [0, 0, 0], [0, 0], [0, 0], [[0, 0] for _ in range(6)]
+    for nyers in bajnoksagok:
+        t, liga, mult = defaultdict(ures), ures(), defaultdict(list)
+        for h, v, c, jat in nyers:
+            for a, b in ((h, v), (v, h)):
+                for k, (szl, nevezo) in JELZESEK.items():
+                    x = jelzes(t[a], liga, k)
+                    if not x or abs(x[3]) < KUSZOB:
+                        continue
+                    f = lambda q: (c[a] if q[0] == "o" else c[b])[q[2:]]
+                    s = cs[k]["f" if x[3] > 0 else "l"]
+                    s[0] += f(szl)
+                    s[1] += x[2] * (sum(f(q) for q in nevezo) if nevezo else 1)
+                    s[2] += 1
+                most = jat.get(a, {})
+                if len(mult[a]) >= MIN_MECCS and most:
+                    ossz = jatekosok(mult[a])
+                    tg, tk = t[a]["o"]["g"], sum(j["o"].get("ki", 0) for j in ossz)
+                    for j in ossz:
+                        keret[j["u5"]][0] += j["id"] in most
+                        keret[j["u5"]][1] += 1
+                        if j["id"] not in most or j["o"]["m"] < MIN_MECCS:
+                            continue
+                        s = most[j["id"]][2]
+                        if golfelelos(j, tg):
+                            gol = [gol[0] + s["g"], gol[1] + c[a]["g"], gol[2] + 1]
+                        if kiharcolo(j, tk):
+                            har = [har[0] + s["ki"], har[1] + sum(x[2]["ki"] for x in most.values()), har[2] + 1]
+                        alap = [alap[0] + s["k3"], alap[1] + 1]
+                        if kipontozodo(j):
+                            kip = [kip[0] + s["k3"], kip[1] + 1]
+            for a, b in ((h, v), (v, h)):
+                hozzaad(t[a], c[a], c[b])
+                hozzaad(liga, c[a], c[b])
+                if jat.get(a):
+                    mult[a].append(jat[a])
+    ar = lambda a, b: round(a / b, 3) if b else None
+    return {"cs": {k: {i: [ar(s[0], s[1]), s[2]] for i, s in x.items()} for k, x in cs.items()},
+            "gol": [ar(gol[0], gol[1]), gol[2]], "har": [ar(har[0], har[1]), har[2]], "kip": [ar(*kip), kip[1], ar(*alap)],
+            "keret": [[ar(*x), x[1]] for x in keret]}
+
+
+# Játékosjelzések; legalább MIN_MECCS meccs kell hozzájuk.
+def golfelelos(j, csapatgol):
+    return csapatgol and j["o"].get("g", 0) >= .25 * csapatgol
+
+
+def kiharcolo(j, csapatki):
+    return csapatki and j["o"].get("ki", 0) >= .25 * csapatki
+
+
+def kipontozodo(j):
+    return j["o"].get("k3", 0) >= .3 * j["o"]["m"]
+
+
+def jatekosjelzesek(js, csapatgol):
+    ki = sum(j["o"].get("ki", 0) for j in js)
+    for j in js:
+        if j["o"]["m"] >= MIN_MECCS and j["u5"] >= 3:
+            j["jel"] = [k for k, jo in (("gol", golfelelos(j, csapatgol)), ("har", kiharcolo(j, ki)), ("kip", kipontozodo(j))) if jo]
+    return js
+
+
 def csomag(comp, games, league, ma=None):
     """Egy bajnokság adatai. league: a vlstat.process_competition (meccs, részletek, …) listája, csak a lezárt meccsek."""
     ma = ma or datetime.now().strftime("%Y-%m-%d")
     nevek = {t["id"]: t["name"] for g in games for t in (g["home"], g["away"])}
-    cs = {t: {"m": 0, "o": Counter(), "p": Counter()} for t in nevek}
-    jatszott = []
-    for g, d, *_ in league:
+    cs = {t: ures() for t in nevek}
+    jatszott, nyers, jat = [], [], defaultdict(list)
+    for g, d, stat, *_ in sorted(league, key=lambda b: (b[0]["start"] or "", b[0]["id"])):
         h, v = g["home"]["id"], g["away"]["id"]
         c = szamol(d["events"])
         jatszott.append({"id": g["id"], "nap": (g["start"] or "")[:10], "h": h, "v": v, "hg": g["home_score"], "vg": g["away_score"],
                          "ot": any((e["period"] or 0) > 4 for e in d["events"]), "cs": csoport(g), "rendes": [c[h]["g"], c[v]["g"]]})
         if c[h]["l"] + c[v]["l"]:  # eseménylista nélküli (például játék nélkül eldöntött) meccs csak a tabellába számít
+            js = jatekos_szamok(d, stat)
+            nyers.append((h, v, c, js))
             for t, e in ((h, v), (v, h)):
-                cs[t]["m"] += 1
-                cs[t]["o"].update(c[t])
-                cs[t]["p"].update(c[e])
-    jatszott.sort(key=lambda j: (j["nap"], j["id"]))
-    liga = {"m": sum(t["m"] for t in cs.values()), "o": sum((t["o"] for t in cs.values()), Counter())}
+                hozzaad(cs[t], c[t], c[e])
+                if js.get(t):
+                    jat[t].append(js[t])
+    liga = {"m": sum(t["m"] for t in cs.values()), **{k: sum((t[k] for t in cs.values()), Counter()) for k in "op"}}
     kov = [{"id": g["id"], "ido": g["local"] or "", "nincs_ido": bool(g["no_time"] or not g["local"]), "halasztva": bool(g["postponed"]),
             "hely": g["place"], "fordulo": g["round"], "cs": csoport(g), "h": g["home"]["id"], "v": g["away"]["id"],
             "hn": rovid(g["home"]["name"]), "vn": rovid(g["away"]["name"])}
            for g in games if g["status"] == "scheduled" and (not g["local"] or g["local"][:10] >= ma)]
     kov.sort(key=lambda m: (m["ido"][:10] or "9", m["nincs_ido"], m["ido"], m["id"]))
     tipus = {k: n for k, n in TIPUSOK.items() if liga["o"]["g" + k]}
-    return {"id": comp["id"], "nev": comp["name"].strip(" ,"), "meccsek": kov, "adat": {
-        "csapatok": {str(t): {"nev": nevek[t].strip(), "r": rovid(nevek[t]), "m": x["m"], "o": x["o"], "p": x["p"]} for t, x in cs.items()},
-        "liga": liga, "tipusok": tipus, "mutatok": mutatok(cs), "tabella": tabella(jatszott),
+    return {"id": comp["id"], "nev": comp["name"].strip(" ,"), "meccsek": kov, "nyers": nyers, "adat": {
+        "csapatok": {str(t): {"nev": nevek[t].strip(), "r": rovid(nevek[t]), "m": x["m"], "o": x["o"], "p": x["p"],
+                              "jel": {k: j for k in JELZESEK if (j := jelzes(x, liga, k))},
+                              "jatekosok": jatekosjelzesek(jatekosok(jat[t]), x["o"]["g"])} for t, x in cs.items()},
+        "liga": {"m": liga["m"], "o": liga["o"]}, "tipusok": tipus, "mutatok": mutatok(cs), "tabella": tabella(jatszott),
         "jatszott": [{k: j[k] for k in ("id", "nap", "h", "v", "hg", "vg", "ot", "cs")} for j in jatszott]}}
 
 
 def ment(csomagok):
+    p = proba([b.pop("nyers") for b in csomagok])
+    for b in csomagok:
+        b["adat"]["proba"] = p
     ADAT.parent.mkdir(parents=True, exist_ok=True)
     ADAT.write_text(json.dumps({"frissitve": datetime.now().astimezone().isoformat(timespec="seconds"), "bajnoksagok": csomagok},
                                ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

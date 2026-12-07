@@ -77,9 +77,9 @@ small{display:block;font-size:13px;font-weight:400;color:var(--ink2);line-height
 .halk{color:var(--ink2)}
 .note,.be{color:var(--ink2);font-size:15px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#ful{display:inline-flex;gap:2px;margin-top:22px;padding:4px;border-radius:99px;background:rgb(3 30 100/.42)}
-#ful a{display:flex;align-items:center;min-height:40px;padding:0 20px;border-radius:99px;color:#fff;font-weight:600;text-decoration:none}
-#ful a[aria-current]{background:var(--ball);color:#0a1730}
+#ful,.ful{display:inline-flex;gap:2px;margin-top:22px;padding:4px;border-radius:99px;background:rgb(3 30 100/.42)}
+#ful a,.ful a{display:flex;align-items:center;min-height:40px;padding:0 20px;border-radius:99px;color:#fff;font-weight:600;text-decoration:none}
+#ful a[aria-current],.ful a[aria-current]{background:var(--ball);color:#0a1730}
 .szur{display:grid;justify-content:start;grid-template-columns:auto minmax(0,330px) auto minmax(0,260px);gap:10px 14px;align-items:center;margin-top:20px}
 .szur label{margin:0}
 select{width:100%;min-height:48px;border:1px solid var(--edge);border-radius:14px;padding:11px 14px;font:inherit;background:var(--bg);color:inherit}
@@ -170,6 +170,33 @@ td a:hover b{text-decoration:underline}
 #m-meccs>.note{margin-top:44px;max-width:78ch}
 .tovabb{display:flex;flex-wrap:wrap;gap:4px 28px;max-width:none}
 .tovabb a{display:inline-flex;align-items:center;min-height:44px}
+/* javaslatok és játékosok */
+.kit{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:14px;font-weight:600}
+.kit .seg{margin:0}
+.jk section{margin-top:0!important}
+#m-meccs .jk{margin-top:44px}
+.jav{list-style:none;margin:8px 0 0;padding:0}
+.jav li{padding:18px 0;border-bottom:1px solid var(--rule)}
+.jav h3{font-size:19px}
+.jav p{margin-top:6px}
+.jav .proba{font-size:14px;color:var(--ink2)}
+.kul th:first-child{width:190px;color:var(--ink2);font-weight:400}
+.kul td a,.be a{color:inherit;font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.kul td a{min-height:32px;white-space:normal;margin:0}
+.ker{max-width:none}
+.ker th,.ker td{padding:5px 12px 5px 0}
+.ker th{color:var(--ink2);font-size:14px;font-weight:400;padding-top:14px}
+.ker .r{text-align:right;font-variant-numeric:tabular-nums;padding-right:0;padding-left:12px}
+.sp{width:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.jn{min-height:40px;padding:0;border:0;border-radius:6px;background:none;color:inherit;text-align:left;font-weight:500;text-decoration:underline;text-decoration-color:var(--axis);text-underline-offset:3px}
+.pk{display:inline-flex;gap:3px}
+.pk i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--axis)}
+.pk .van{background:var(--ink);border-color:var(--ink)}
+.valaszt{display:grid;grid-template-columns:repeat(2,minmax(0,420px));gap:10px 28px;margin-top:8px}
+.valaszt label{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.be i{margin-right:4px}
+#m-meccs details{border:0;padding:8px 0}
+#m-par{scroll-margin-top:60px}
 @media(max-width:700px){
 .szur{grid-template-columns:minmax(0,1fr)}
 #m-lista li a{grid-template-columns:62px minmax(0,1fr)}
@@ -178,6 +205,12 @@ td a:hover b{text-decoration:underline}
 .par .mikor{grid-column:1/-1;grid-row:1;max-width:none;padding-top:0}
 .par .cs{grid-row:2}
 .sapka{width:72px}
+.ful{display:flex}
+.ful a{flex:1;justify-content:center;padding:0 8px}
+.jav{padding-left:0}
+.opt{display:none}
+.valaszt{grid-template-columns:minmax(0,1fr)}
+.kul th:first-child{width:auto}
 .ket{grid-template-columns:minmax(0,1fr)}
 .mut{grid-template-columns:62px minmax(0,1fr) 62px;gap:0 12px;padding:8px 0}
 .mut .mn{grid-column:1/-1}

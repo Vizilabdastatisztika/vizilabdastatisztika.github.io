@@ -30,14 +30,14 @@ async function refresh(){
   show(s.allapot||'kerelem','fiok');
 }
 
-// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>, kerelmek (csak admin)
+// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>[-csapatok|-jatekosok], kerelmek (csak admin)
 async function nezet(){
   if(!allapot)return;
-  const h=location.hash.slice(1),[v,b,m]=h.split('-'),adm=allapot.admin&&v==='kerelmek';
+  const h=location.hash.slice(1),[v,b,m,r]=h.split('-'),adm=allapot.admin&&v==='kerelmek';
   for(const a of $('ful').children)(a.hash==='#kerelmek')===adm?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   if(adm){show('admin','fiok');await list();return}
   try{
-    if(v==='meccs'){if(await Meccsek.meccs(b,m)){if(location.hash.slice(1)===h){show('meccs');scrollTo(0,0)}return}say('Ez a meccs már nincs a kiírtak között.')}
+    if(v==='meccs'){const uj=$('v-meccs').hidden;if(await Meccsek.meccs(b,m,r)){if(location.hash.slice(1)===h){show('meccs');if(uj)scrollTo(0,0)}return}say('Ez a meccs már nincs a kiírtak között.')}
     await Meccsek.lista();if(location.hash.slice(1)===h)show('meccsek','fiok');
   }catch(e){if(e?.message==='nincs_jogosultsag'){allapot=null;await refresh()}else show('hiba')}
 }

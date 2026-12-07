@@ -104,3 +104,26 @@ Apró eltérés az IVR-ben: a hivatalos `saved_man_down_shots` mező a vizsgált
 4. **Az IVR összesítő táblája néha ellentmond a saját eseménylistájának.** A teljes bajnokságon (109 meccs) 89 meccsen minden mező egyezik, 20 meccsen összesen 81 mező tér el (`validalas.csv`). Ellenőrzött példa: a 312053-as meccsen a hivatalos tábla egy szabaddobásgólt az ellenfél azonos sapkaszámú játékosához írt, az eseménylista és a PDF jegyzőkönyv viszont egyezik egymással. A rendszer ezért az eseménylistából számol. Néhány eltérés a levezetett mezők (sarokdobást hozó lövés, időkérés utáni lövés) ritka határeseteiből jön.
 5. **A tabella számolt, nem hivatalos.** Az IVR nem ad tabellapontot a meccsekhez (a `home_team_point` mező minden bajnokságban üres), ezért a kimutatás a meccseredményekből számol, **szakaszonként és csoportonként külön** (az IVR `competitionPhase` és `competitionGroup` adata szerint): győzelem 3, ötösdobásos győzelem 2, ötösdobásos vereség 1, vereség 0 pont. A gólarányban csak a rendes játékidő gólja szerepel. Az egyik szakaszból a másikba átvitt pontokat nem számolja, és ha a versenykiírás más pontozást ír elő, a sorrend eltérhet a hivatalostól. Kupa-párosításoknál a „tabella” csak a két csapat mérlegét mutatja.
 6. A meccsadat a lezárás után is változhat (pl. `reopened` státusz). Ezért a `--refresh` kapcsolóval időnként újra kell tölteni.
+
+## 5. Az edzői felület javaslatai
+
+A javaslatokat nem nyelvi modell írja, hanem rögzített szabályok adják (`felkeszules.py`: `JELZESEK`, `proba`; `edzoi/javaslat.js`: a szövegek és a feltételek).
+
+1. **Jelzés:** egy csapat értéke legalább 1,5 szórással és 10%-kal eltér a bajnoki átlagtól, legalább 5 meccsből. Darabszámnál (például kapott ziccergól meccsenként) Poisson-, aránynál (például emberelőny-kihasználás) binomiális szórással.
+2. **Próba:** a program a nyolc bajnokság minden lejátszott meccse előtt kiszámolja a jelzéseket csak az addigi meccsekből, és megnézi, mi történt a meccsen. Jelzésből csak akkor lesz javaslat, ha legalább 30 eset van rá, és a következő meccs értéke átlagosan legalább 10%-kal ugyanabba az irányba tért el. A próba naponta újraszámolódik, az eredményét minden javaslat mellett kiírjuk.
+3. **Játékosjelzések** (legalább 5 meccs, és az utolsó ötből legalább 3): a csapat góljainak legalább 25%-a; a csapat kiharcolt kiállításainak és büntetőinek legalább 25%-a; a meccsek legalább 30%-án elért harmadik személyi hiba.
+
+A 2026. 12. 07-i állapot (583 meccs) néhány eredménye:
+
+| Jelzés | A következő meccs a bajnoki átlaghoz képest | Esetek |
+|---|---:|---:|
+| sok kapott ziccergól | 2,16-szoros | 87 |
+| sok kapott akciógól | 1,30-szoros | 179 |
+| sok kapott büntetőgól | 1,33-szoros | 80 |
+| magas emberelőny-kihasználás | 1,16-szoros | 101 |
+| sok kapott centergól | 0,99-szoros, **nem használjuk** | 83 |
+| sok kapott szabaddobásgól | 0,81-szoros, **nem használjuk** | 60 |
+
+A negyedenkénti erősség sem bizonyult tartósnak: a csapatok saját átlagától való eltérés a páros és a páratlan meccseken gyakorlatilag független (r = 0,05), ezért nem készül belőle javaslat.
+
+Korlátok: a bajnoki átlaghoz mért eltérés részben a csapat általános erejét mutatja, nem csak a stílusát; az ellenfelek erejével nem korrigálunk; a hiányzókat a rendszer nem ismeri. A próba azt igazolja, hogy a jelzett eltérés megmarad, azt nem, hogy a tanács követése megnyeri a meccset.
