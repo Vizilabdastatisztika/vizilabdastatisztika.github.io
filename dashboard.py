@@ -132,8 +132,9 @@ def hu_day(iso):
 
 
 def edzoi_ready() -> bool:
-    """Az edzői felület csak akkor kerül ki az oldalra, ha az edzoi/config.json minden mezője ki van töltve."""
-    return all(json.loads((EDZOI / "config.json").read_text(encoding="utf-8")).values())
+    """Az edzői felület csak akkor kerül ki az oldalra, ha az edzoi/config.json ki van töltve (a claude kapcsoló nem számít bele)."""
+    cfg = json.loads((EDZOI / "config.json").read_text(encoding="utf-8"))
+    return all(cfg.get(k) for k in ("supabase_url", "supabase_key", "adatkezelo", "kapcsolat"))
 
 
 def index_page(infos, href, generated, coach=False):

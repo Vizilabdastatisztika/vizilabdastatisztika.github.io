@@ -57,6 +57,9 @@ JELZESEK = {
     "kiall": ("o.k", ()), "kihar": ("p.k", ()), "okbunt": ("o.pf", ()), "kihbunt": ("p.pf", ()), "szerzes": ("o.ta", ()),
     "kapus": ("p.g", ("p.g", "p.v")), "elony": ("o.gX", ("p.k",)), "hatrany": ("p.gX", ("o.k",)),
 }
+# Becsült posztok: az IVR nem rögzíti, ki hol játszik, de az események igen. C: center, B: bekk (a centert fogja), K: kintről lövő.
+# Mihez: (számlálók, legkisebb részesedés a csapatéból azokon a meccseken, ahol játszott, legkevesebb esemény). Egyenlő elosztásnál egy játékosra kb. 8% jutna.
+POSZTOK = {"C": (("hC", "lC"), .15, 3), "B": (("kC",), .15, 3), "K": (("lA", "lF"), .12, 8)}
 KUSZOB = 1.5      # ennyi szórásnyi eltéréstől jelzés
 MIN_MECCS = 5     # ennyi meccs alatt nincs jelzés
 
@@ -163,6 +166,7 @@ def jatekos_szamok(d, stat):
     """Egy meccs játékosai csapatonként: {csapat: {játékos: (név, sapka, számok)}}, az ötösdobás-párbaj nélkül (a pont az IVR-é, azzal együtt)."""
     gp = {p["game_player_id"]: p["player_id"] for p in d["players"]}
     c = defaultdict(Counter)
+    er = [e for e in d["events"] if e["code"] == "ER" and e["player_id"]]
     for e in d["events"]:
         code, p = e["code"] or "", e["player_id"]
         if (e["period"] or 0) > 4:
@@ -171,16 +175,26 @@ def jatekos_szamok(d, stat):
         if p:
             if code == "PF" or code in KIALLITAS:
                 c[p]["k"] += 1
+                if code in ("EC", "EF", "PF"):
+                    c[p][{"EC": "kC", "EF": "kF", "PF": "pf"}[code]] += 1
             elif code in EGYEB:
                 c[p][EGYEB[code]] += 1
             elif code in ("ER", "PR"):
                 c[p]["ki"] += 1
+                if code == "PR":
+                    c[p]["kiP"] += 1
             elif loves:
                 c[p]["l"] += 1
                 c[p]["l" + code[1]] += 1
                 if code[0] == "G":
                     c[p]["g"] += 1
                     c[p]["g" + code[1]] += 1
+        if code in ("EC", "EF"):  # kiről ítélték: az ellenfél ugyanabban a másodpercben rögzített „kiállítás róla” eseménye; hC: centerben, hF: mezőnyben harcolta ki
+            x = [x for x in er if (x["period"], x["sec"]) == (e["period"], e["sec"]) and x["team_id"] != e["team_id"]]
+            if x:
+                x = min(x, key=lambda x: abs(x["id"] - e["id"]))
+                er.remove(x)
+                c[x["player_id"]]["h" + code[1]] += 1
         kapus = gp.get(e["gk_game_player_id"])
         if kapus and loves and code[0] in "GS":
             k = "v" if code[0] == "S" else "b"
@@ -215,6 +229,35 @@ def jatekosok(meccsek):
         for k in ("o", "f"):
             j[k] = {a: round(b, 2) for a, b in j[k].items() if b}
     return sorted(ki.values(), key=lambda j: (-j["u5"], -j["o"].get("pt", 0), j["id"]))
+
+
+def posztok(meccsek):
+    """Játékosonként {poszt: [részesedés a csapat eseményeiből, darab]} a mérhető posztokra, és hogy melyik éri el a küszöböt."""
+    ki = {}
+    for pid in {p for ms in meccsek for p in ms}:
+        ott = [ms for ms in meccsek if pid in ms]
+        r = {}
+        for k, (mezok, _, _) in POSZTOK.items():
+            a, n = (sum(x[2][m] for ms in ott for q, x in ms.items() for m in mezok if q == pid or mind) for mind in (False, True))
+            r[k] = [round(a / n, 3) if n else 0, a]
+        ki[pid] = r, sorted((k for k, (_, arany, db) in POSZTOK.items() if r[k][0] >= arany and r[k][1] >= db), key=lambda k: -r[k][0] / POSZTOK[k][1])
+    return ki
+
+
+def posztproba(csapatok):
+    """Beválik-e a poszt becslése? Az idény első feléből becsült posztúak és a többiek részesedése az idény második felében: [övék, többieké, esetek, beválik-e]."""
+    s = {k: [[], []] for k in POSZTOK}
+    for ms in csapatok:
+        f = len(ms) // 2
+        if f < 4:
+            continue
+        a, z = posztok(ms[:f]), posztok(ms[f:])
+        for p in a.keys() & z.keys():
+            if min(sum(p in x for x in ms[:f]), sum(p in x for x in ms[f:])) >= 3:
+                for k in POSZTOK:
+                    s[k][k not in a[p][1]].append(z[p][0][k][0])
+    atl = lambda l: round(sum(l) / len(l), 3) if l else 0
+    return {k: [atl(x), atl(y), len(x), len(x) >= 5 and atl(x) >= 2 * atl(y)] for k, (x, y) in s.items()}
 
 
 def proba(bajnoksagok):
@@ -276,6 +319,15 @@ def kipontozodo(j):
     return j["o"].get("k3", 0) >= .3 * j["o"]["m"]
 
 
+def posztol(js, meccsek):
+    p = posztok(meccsek)
+    for j in js:
+        if not j["kapus"] and j["o"]["m"] >= 3:
+            r, jo = p[j["id"]]
+            j["p"], j["pr"] = jo, {k: v for k, v in r.items() if v[1]}
+    return js
+
+
 def jatekosjelzesek(js, csapatgol):
     ki = sum(j["o"].get("ki", 0) for j in js)
     for j in js:
@@ -316,8 +368,9 @@ def csomag(comp, games, league, ma=None):
     return {"id": comp["id"], "nev": comp["name"].strip(" ,"), "meccsek": kov, "nyers": nyers, "szamok": szamok, "adat": {"jeldef": JELZESEK,
         "csapatok": {str(t): {"nev": nevek[t].strip(), "r": rovid(nevek[t]), "m": x["m"], "o": x["o"], "p": x["p"],
                               "jel": {k: j for k in JELZESEK if (j := jelzes(x, liga, k))},
-                              "jatekosok": jatekosjelzesek(jatekosok(jat[t]), x["o"]["g"])} for t, x in cs.items()},
+                              "jatekosok": jatekosjelzesek(posztol(jatekosok(jat[t]), jat[t]), x["o"]["g"])} for t, x in cs.items()},
         "liga": {"m": liga["m"], "o": liga["o"]}, "tipusok": tipus, "mutatok": mutatok(cs), "tabella": tabella(jatszott),
+        "posztproba": posztproba(jat.values()), "utanpotlas": "OB I" not in comp["name"],
         "jatszott": [{k: j[k] for k in ("id", "nap", "h", "v", "hg", "vg", "ot", "cs")} for j in jatszott]}}
 
 

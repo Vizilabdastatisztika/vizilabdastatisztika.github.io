@@ -2,7 +2,7 @@
 
 Regisztráció e-mail-címmel és jelszóval, hozzáférés-kérelem, kézi jóváhagyás az admin oldalon. Levélküldő nem kell. Az oldal csak akkor kerül ki, ha a `config.json` minden mezője ki van töltve.
 
-**Titkos, soha ne kerüljön a repóba vagy üzenetbe:** az adatbázis jelszava, a Supabase „secret” / „service_role” kulcsa és a feltöltő kulcs (`vlf_…`). A repó nyilvános.
+**Titkos, soha ne kerüljön a repóba vagy üzenetbe:** az adatbázis jelszava, a Supabase „secret” / „service_role” kulcsa, a feltöltő kulcs (`vlf_…`) és az Anthropic API-kulcs (`sk-ant-…`). A repó nyilvános.
 **Nyilvános, mehet a `config.json`-ba:** a projekt címe (Project URL) és a „publishable” (régebbi nevén „anon”) kulcs.
 
 ## 1. Supabase-projekt
@@ -48,6 +48,21 @@ A következő meccseket és a csapatszámokat a napi GitHub-futás tölti fel az
 3. **Actions → Kimutatás frissítése → Run workflow**.
 
 Kulcscsere: ugyanez újra; a régi kulcs azonnal megszűnik. Ha nincs beállítva kulcs, a feltöltés kimarad, a nyilvános oldal attól még frissül.
+
+## 6. Tervkészítés Claude-dal
+
+A „Terv készítése” gomb mögött a `supabase/functions/meccsterv/index.ts` fut a Supabase-ben. Az API-kulcsot csak ez a függvény látja, a böngésző nem.
+
+1. **Kulcs:** platform.claude.com → regisztráció → **Billing**: egyenleg feltöltése, az automatikus utántöltés (auto-reload) **kikapcsolva**. Így legfeljebb a feltöltött összeg fogyhat el. Utána **API Keys → Create Key**. A kulcs csak egyszer látszik.
+2. **Adatbázis:** SQL Editor → a `schema.sql` teljes tartalma → **Run**.
+3. **Titok:** Supabase → **Edge Functions → Secrets** → név: `ANTHROPIC_API_KEY`, érték: a kulcs → mentés.
+4. **Függvény:** **Edge Functions → Deploy a new function → Via Editor**. Név: `meccsterv`. A mintakód helyére az `index.ts` teljes tartalma → **Deploy**.
+5. A függvény beállításainál (Details vagy Settings) a **Verify JWT** legyen **kikapcsolva**. A belépést és a jóváhagyást az adatbázis ellenőrzi, még mielőtt a függvény Claude-hoz fordulna.
+6. `config.json`: `"claude": true`. Kikapcsolás: `false`; ekkor a tervet az edző maga írja, a többi változatlan.
+
+**Keret:** edzőnként 10 terv 24 óra alatt, összesen 30 terv 24 óra és 200 terv 30 nap alatt (`ai_indit` a `schema.sql`-ben). Egy terv becsült ára 0,1–0,3 dollár; a tényleges költség a platform.claude.com oldalon látszik. Ha egy terv nem készül el, az ok a **Edge Functions → meccsterv → Logs** alatt van.
+
+Az `index.ts` módosítása a push-sal nem kerül ki: a 4. lépés szerint újra be kell illeszteni.
 
 ## Használat
 

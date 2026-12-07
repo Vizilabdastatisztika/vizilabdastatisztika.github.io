@@ -273,6 +273,49 @@ ul.tp.ert li{grid-template-columns:minmax(0,1fr)}
 .itx{font-weight:600}
 .msz td{font-variant-numeric:tabular-nums}
 .msz .cst th{padding-top:26px}
+.alful{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.alful a{display:flex;align-items:center;min-height:44px;padding:0 18px;border-radius:99px;background:var(--panel);color:var(--ink);font-weight:600;text-decoration:none}
+.alful a[aria-current]{background:var(--btn);color:#fff}
+/* terv Claude-dal */
+.tpt{table-layout:fixed;max-width:900px}
+.tpt th:last-child{width:54%}
+#m-meccs .indit{margin-top:34px}
+.indit .gombok{margin-top:24px}
+.nagy{min-height:60px;padding:14px 34px;font-size:19px}
+.halad{height:10px;margin-top:26px;border-radius:99px;background:var(--panel);overflow:hidden}
+.halad i{display:block;width:34%;height:100%;border-radius:99px;background:var(--own);animation:halad 1.9s ease-in-out infinite alternate}
+@keyframes halad{from{transform:translateX(-10%)}to{transform:translateX(205%)}}
+@media(prefers-reduced-motion:reduce){.halad i{width:100%;animation:none;opacity:.5}}
+.posztok{margin-top:26px}
+.posztok summary{display:inline-flex;color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--axis);text-underline-offset:4px}
+.posztl{list-style:none;margin:8px 0 0;padding:0}
+.posztl li{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1.1fr) auto;gap:4px 12px;align-items:center;min-height:54px;border-bottom:1px solid var(--rule)}
+.posztl b{font-variant-numeric:tabular-nums}
+.posztl select{min-height:44px;padding:8px 10px;font-size:15px}
+.posztl .chk{margin:0;align-items:center;min-height:44px;font-size:14px;gap:8px}
+.posztl .nincs>:not(.chk){opacity:.45}
+#m-meccs .lenyeg{margin-top:26px;padding:26px 30px;border-radius:24px;background:var(--panel)}
+.lenyeg h2{font-size:17px}
+.lenyeg p{max-width:74ch;font-size:20px;line-height:1.5}
+#t-lenyeg{margin-top:14px;max-width:900px;overflow:hidden}
+.tp.ol li{padding:12px 0}
+.tp.ol li>b{margin-top:0}
+.tp.ol li>div>p:first-child{margin:1px 0 0;font-weight:600}
+.tp.ol .ind{margin:6px 0 0;font-size:16px;line-height:1.5}
+.szamok{margin-top:2px}
+#m-meccs .szamok{padding:0}
+.szamok summary{display:inline-flex;min-height:36px;font-size:15px;text-decoration:underline;text-decoration-color:var(--axis);text-underline-offset:3px}
+.teny{list-style:none;margin:0 0 6px;padding:0}
+#m-meccs .teny li{display:block;padding:2px 0;font-size:14px;line-height:1.45;color:var(--ink2)}
+@media(max-width:700px){
+.posztl li{grid-template-columns:26px minmax(0,1fr) auto;padding:8px 0}
+.posztl select{grid-column:2/-1;grid-row:2}
+#m-meccs .lenyeg{padding:20px;margin-left:-4px;margin-right:-4px}
+.lenyeg p{font-size:18px}
+.tbar{flex-wrap:wrap;gap:4px 12px}
+.tbar button{padding:8px 15px;font-size:15px}
+.tpt th:last-child{width:44%}
+}
 @media(max-width:700px){
 .tracs{grid-template-columns:minmax(0,1fr);gap:44px}
 .tp li{grid-template-columns:34px minmax(0,1fr) 36px 36px;gap:0 4px}
@@ -291,7 +334,6 @@ ul.tp.ert li{grid-template-columns:minmax(0,1fr)}
 .aj li{grid-template-columns:minmax(0,1fr)}
 .aj button{justify-self:start}
 .mer{grid-template-columns:minmax(0,1fr)}
-.ful a{flex:auto;padding:0 6px;font-size:14px}
 }
 @media print{
 :root,:root[data-theme]{color-scheme:light}
@@ -303,13 +345,18 @@ body.terv>#nyomtat{display:block;font-size:12.5pt;line-height:1.35;color:#000}
 #nyomtat h2{font-size:13pt}
 #nyomtat p{max-width:none}
 #nyomtat header p{margin-top:4pt}
-#nyomtat .tracs{grid-template-columns:repeat(2,minmax(0,1fr));gap:16pt 24pt;margin-top:14pt}
+#nyomtat .tracs{grid-template-columns:repeat(2,minmax(0,1fr));gap:12pt 24pt;margin-top:10pt}
 #nyomtat section{margin:0;break-inside:avoid}
 #nyomtat>section{margin-top:16pt}
 #nyomtat .tp{margin:4pt 0 0}
 #nyomtat .tp li{grid-template-columns:20pt minmax(0,1fr);gap:4pt;padding:2pt 0;break-inside:avoid}
 #nyomtat .tp li>b{width:auto;height:auto;margin:3pt 0 0;place-items:start;background:none;color:#000;font-size:11pt}
-#nyomtat .tp p{margin:0;font-size:13pt}
-#nyomtat table{max-width:none;table-layout:fixed}
+#nyomtat .tp li>div>p:first-child{margin:0;font-size:11.5pt;line-height:1.3}
+#nyomtat .tp .ind{margin:1pt 0 0;font-size:9.5pt;line-height:1.3}
+#nyomtat .szamok{display:none}
+#nyomtat .lenyeg{margin-top:10pt}
+#nyomtat .lenyeg p{margin-top:3pt;font-size:11pt;line-height:1.35}
+#nyomtat .note{margin-top:12pt;font-size:8.5pt;color:#444}
+#nyomtat table{max-width:none;table-layout:fixed;font-size:10.5pt}
 #nyomtat th,#nyomtat td{padding:4pt 10pt 4pt 0;border-color:#999}
 }

@@ -134,3 +134,19 @@ A negyedenkénti erősség sem bizonyult tartósnak: a csapatok saját átlagát
 Korlátok: a bajnoki átlaghoz mért eltérés részben a csapat általános erejét mutatja, nem csak a stílusát; az ellenfelek erejével nem korrigálunk; a hiányzókat a rendszer nem ismeri. A próba azt igazolja, hogy a jelzett eltérés megmarad, azt nem, hogy a tanács követése megnyeri a meccset.
 
 **Terv és valóság:** a meccstervbe átvett javaslat elmenti a csapat akkori átlagát és a bajnoki átlagot. A meccs után ugyanaz a mutató jelenik meg a meccs eseményeiből, az ötösdobás-párbaj nélkül. A program nem ítéli meg, hogy a terv sikerült-e: egy meccs értéke nagyon szór, ezért ezt az edző jelöli.
+
+## 6. Becsült posztok és a Claude-dal írt terv
+
+**Posztok.** Az IVR nem rögzíti, ki hol játszik, ezért a `felkeszules.py` (`POSZTOK`, `posztok`) az eseményekből becsüli, csak az edzői felületen:
+
+| Poszt | Amit számol | Feltétel |
+|---|---|---|
+| center | centerlövések és a centert fogó védőtől kiharcolt kiállítások | a csapatáénak legalább 15%-a, legalább 3 |
+| bekk | kiállítás a center fogásakor (EC) | legalább 15%, legalább 3 |
+| kintről lövő | akció- és szabaddobás-lövések | legalább 12%, legalább 8 |
+
+A részesedés csak azokra a meccsekre vonatkozik, amelyeken a játékos szerepelt; egyenlő elosztásnál egy mezőnyjátékosra kb. 8% jutna. Egy játékosnak több posztja is lehet. Hogy kiről ítélték a kiállítást, azt az ugyanabban a másodpercben rögzített „kiállítás róla” (ER) esemény mondja meg; az EC kiállítások 96–100%-ának van ilyen párja. A „kintről” közelítés: az adat a lövés fajtáját rögzíti, a távolságát nem.
+
+**Próba** (`posztproba`, minden frissítéskor újraszámolva): az idény első feléből becsült posztúak mekkora részt adnak a csapatuk megfelelő eseményeiből az idény második felében. 2026. 12. 07-én bajnokságonként: center 23–46%, a többiek 2–6%; kintről lövő 15–19%, a többiek 4–6%. Bekk a fiú és férfi bajnokságokban 16–20%, a többiek 6–7%. A lány és női bajnokságokban a bekk becslése nem megbízható, ezért ott kérdőjel vagy „bizonytalan” jelzés áll mellette. Az edző a posztokat a terv készítése előtt átírhatja.
+
+**A terv.** A számokat a program válogatja össze, és mindegyik azonosítót kap. Claude név nélkül kapja a játékosokat, és minden pontnál megadja, melyik tényekre épít. A terv alatti számokat a program írja ki a saját adatából. Kiesik az a pont, amely nem létező tényre vagy játékosra hivatkozik, és az a mondat, amelyben olyan szám áll, amely nincs a hivatkozott tények között. A következtetéseket a program nem tudja ellenőrizni, azokat az edzőnek kell megítélnie. Azt, hogy az ilyen tervek mennyire válnak be, még nem mértük.

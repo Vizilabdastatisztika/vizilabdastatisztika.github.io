@@ -11,17 +11,20 @@ const ERR={invalid_credentials:'Hibás e-mail-cím vagy jelszó.',user_already_e
   email_address_invalid:'Ez az e-mail-cím nem használható.',signup_disabled:'A regisztráció most nem elérhető.',regisztracio_zarva:'A regisztráció most nem elérhető.',
   mar_van_kerelem:'Már van beküldött kérelmed.',nincs_jogosultsag:'Ehhez nincs jogosultságod.',nincs_belepve:'Lejárt a belépésed. Lépj be újra.',nincs_elfogadva:'A kérelemhez el kell fogadnod a tájékoztatót.',
   nincs_ilyen_edzo:'Ezzel a címmel nincs jóváhagyott edző. Csak olyannal oszthatod meg, aki már regisztrált, és megkapta a hozzáférést.',sajat_cim:'Ez a saját címed.',nincs_terv:'Ez a terv már nem létezik.',
-  nincs_meccs:'Ez a meccs már nincs a kiírtak között, ezért új terv nem menthető hozzá.',hibas_terv:'A terv túl hosszú, rövidíts rajta.',sok_terv:'Elérted az 500 tervet. Törölj régieket, hogy újat menthess.'};
+  nincs_meccs:'Ez a meccs már nincs a kiírtak között, ezért új terv nem menthető hozzá.',hibas_terv:'A terv túl hosszú, rövidíts rajta.',sok_terv:'Elérted az 500 tervet. Törölj régieket, hogy újat menthess.',
+  napi_keret:'Elérted a napi 10 tervet. Holnap újra készíthetsz.',kozos_keret:'Elfogyott a Claude-tervek közös kerete. Próbáld holnap, vagy szólj az oldal fejlesztőjének.',keves_meccs:'Mindkét csapatnak legalább 3 lejátszott meccse kell hozzá.',
+  nincs_beallitva:'A Claude-kapcsolat még nincs beállítva. Szólj az oldal fejlesztőjének.',nincs_fuggveny:'A tervkészítő most nem érhető el. Próbáld újra néhány perc múlva.'};
 const why=e=>ERR[e?.code]||ERR[e?.message]||(e?.code==='23514'?'Valamelyik mező túl rövid vagy túl hosszú.':'Nem sikerült. Ellenőrizd az internetkapcsolatot, és próbáld újra.');
 
 let cfg={};try{cfg=await(await fetch('config.json',{cache:'no-cache'})).json()}catch(e){}
 if(!cfg.supabase_url||!cfg.supabase_key){show('nincs');return}
 const sb=supabase.createClient(cfg.supabase_url,cfg.supabase_key,{auth:{detectSessionInUrl:false,storageKey:'vl-edzoi'}});
 const rpc=async(f,a)=>{const{data,error}=await sb.rpc(f,a);if(error)throw error;return data};
+const claude=async body=>{const{error}=await sb.functions.invoke('meccsterv',{body});if(!error)return;let h;try{h=(await error.context.json()).hiba}catch(e){}throw{message:h||'nincs_fuggveny'}};
 // gombot tilt, amíg a művelet fut, és kiírja a hibát
 const busy=async(root,job)=>{const b=[...root.querySelectorAll('button')];b.forEach(x=>x.disabled=true);say('');try{await job()}catch(e){say(why(e),true)}finally{b.forEach(x=>x.disabled=false)}};
 
-let filter='fuggoben';Meccsek.init(rpc);Terv.init({rpc,say,why,busy,lejart:()=>refresh()});$('kapcsolat').textContent=cfg.kapcsolat||'';
+let filter='fuggoben';Meccsek.init(rpc);Terv.init({rpc,say,why,busy,lejart:()=>refresh(),claude:cfg.claude?claude:null});$('kapcsolat').textContent=cfg.kapcsolat||'';
 async function refresh(){
   const{data:{session}}=await sb.auth.getSession();
   allapot=null;$('ful').hidden=true;$('who').hidden=!session;$('mail').textContent=session?.user.email||'';
@@ -32,7 +35,7 @@ async function refresh(){
   show(s.allapot||'kerelem','fiok');
 }
 
-// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>[-csapatok|-jatekosok|-terv], tervek, terv-<azonosító>, kerelmek (csak admin)
+// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>[-csapatok|-jatekosok|-javaslatok] (magában a terv), tervek, terv-<azonosító>, kerelmek (csak admin)
 async function nezet(){
   Terv.elhagy();if(!allapot)return;
   const h=location.hash.slice(1),[v,b,m,r]=h.split('-'),adm=allapot.admin&&v==='kerelmek',ful=adm?'#kerelmek':/^terv/.test(v)?'#tervek':'#meccsek',itt=()=>location.hash.slice(1)===h;
@@ -45,7 +48,7 @@ async function nezet(){
     if(v==='terv'){if(await Terv.nyit(h.slice(5))){if(itt())meccsre(uj);return}if(!itt())return;say('Ez a terv nem érhető el: törölték, vagy már nincs megosztva veled.')}
     if(v==='terv'||v==='tervek'){await Terv.lista();if(itt())show('tervek','fiok');return}
     if(v==='meccs'){if(await Meccsek.meccs(b,m,r)){if(itt())meccsre(uj);return}if(!itt())return;
-      const t=r==='terv'&&await Terv.keres(m);if(!itt())return;if(t){location.replace('#terv-'+t);return}say('Ez a meccs már nincs a kiírtak között.')}
+      const t=(!r||r==='terv')&&await Terv.keres(m||'');if(!itt())return;if(t){location.replace('#terv-'+t);return}say('Ez a meccs már nincs a kiírtak között.')}
     await Meccsek.lista();if(itt())show('meccsek','fiok');
   }catch(e){if(e?.message==='nincs_jogosultsag'){allapot=null;await refresh()}else show('hiba')}
 }

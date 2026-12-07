@@ -59,6 +59,23 @@ create table if not exists edzoi.megosztasok (
 );
 create index if not exists megosztasok_kivel on edzoi.megosztasok (kivel);
 
+-- Claude-dal készített tervek futásai. A kész terv csak addig marad itt, amíg a böngésző át nem teszi a meccstervbe; a sor a keret számolásához kell.
+create table if not exists edzoi.ai_futasok (
+  id       uuid primary key default gen_random_uuid(),
+  tulaj    uuid not null references auth.users (id) on delete cascade,
+  meccs    integer not null,
+  csapat   integer not null,
+  be       jsonb not null,               -- az edző kiegészítése: hiányzók és posztok
+  allapot  text not null default 'fut' check (allapot in ('fut', 'kesz', 'hiba', 'atveve')),
+  hiba     text,
+  terv     jsonb,
+  token_be integer,
+  token_ki integer,
+  kezdve   timestamptz not null default now(),
+  vege     timestamptz
+);
+create index if not exists ai_futasok_tulaj on edzoi.ai_futasok (tulaj, kezdve);
+
 -- A feltöltéshez használt kulcs lenyomata (legfeljebb egy sor). Ezzel a kulccsal csak a fenti táblát lehet felülírni.
 create table if not exists edzoi.feltolto (
   egy        boolean primary key default true check (egy),
@@ -72,6 +89,7 @@ alter table edzoi.bajnoksagok enable row level security;
 alter table edzoi.feltolto    enable row level security;
 alter table edzoi.tervek      enable row level security;
 alter table edzoi.megosztasok enable row level security;
+alter table edzoi.ai_futasok  enable row level security;
 revoke all on all tables in schema edzoi from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- belső függvények
@@ -308,6 +326,66 @@ begin
     and (m.kivel = uid or exists (select 1 from edzoi.tervek t where t.id = p_id and t.tulaj = uid));
 end $$;
 
+-- ---------------------------------------------------------------- terv Claude-dal (supabase/functions/meccsterv)
+
+-- Egy futás elindítása: ellenőrzi a jogosultságot és a keretet, és visszaadja a két csapat számait. A meccsterv függvény hívja, a belépett edző nevében.
+-- Keret: edzőnként 10 terv 24 óra alatt; összesen 30 terv 24 óra és 200 terv 30 nap alatt. A sikertelen futás is számít, mert az is pénzbe kerülhet.
+create or replace function public.ai_indit(p_bajnoksag integer, p_meccs integer, p_csapat integer, p_be jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo(); m jsonb; a jsonb; ok integer; fid uuid; be jsonb;
+begin
+  select x, b.adat into m, a from edzoi.bajnoksagok b, jsonb_array_elements(b.meccsek) x where b.id = p_bajnoksag and (x ->> 'id')::integer = p_meccs;
+  if m is null or p_csapat is null or p_csapat not in ((m ->> 'h')::integer, (m ->> 'v')::integer) then raise exception 'nincs_meccs' using errcode = 'P0002'; end if;
+  ok := case when p_csapat = (m ->> 'h')::integer then (m ->> 'v')::integer else (m ->> 'h')::integer end;
+  if coalesce((a #>> array['csapatok', p_csapat::text, 'm'])::integer, 0) < 3 or coalesce((a #>> array['csapatok', ok::text, 'm'])::integer, 0) < 3 then
+    raise exception 'keves_meccs' using errcode = '22023';
+  end if;
+  -- csak játékosazonosító és a megadott posztok maradnak, szabad szöveg nem
+  if octet_length(p_be::text) > 5000 then raise exception 'hibas_keres' using errcode = '22023'; end if;
+  be := jsonb_build_object(
+    'ki', coalesce((select jsonb_agg(x) from jsonb_array_elements(case when jsonb_typeof(p_be -> 'ki') = 'array' then p_be -> 'ki' else '[]' end) x where jsonb_typeof(x) = 'number'), '[]'),
+    'poszt', coalesce((select jsonb_object_agg(e.key, e.value) from jsonb_each_text(case when jsonb_typeof(p_be -> 'poszt') = 'object' then p_be -> 'poszt' else '{}' end) e
+      where e.key ~ '^[0-9]{1,9}$' and e.value in ('C', 'B', 'K', 'CB', 'CK', 'BK', 'M')), '{}'));
+  perform pg_advisory_xact_lock(72051);   -- egyszerre egy indítás számolja a keretet
+  if exists (select 1 from edzoi.ai_futasok f where f.tulaj = uid and f.allapot = 'fut' and f.kezdve > now() - interval '4 minutes') then raise exception 'mar_keszul' using errcode = '54000'; end if;
+  if (select count(*) from edzoi.ai_futasok f where f.tulaj = uid and f.kezdve > now() - interval '24 hours') >= 10 then raise exception 'napi_keret' using errcode = '54000'; end if;
+  if (select count(*) from edzoi.ai_futasok f where f.kezdve > now() - interval '24 hours') >= 30
+    or (select count(*) from edzoi.ai_futasok f where f.kezdve > now() - interval '30 days') >= 200 then raise exception 'kozos_keret' using errcode = '54000'; end if;
+  update edzoi.ai_futasok f set terv = null, be = '{}' where f.tulaj = uid and f.meccs = p_meccs;
+  insert into edzoi.ai_futasok (tulaj, meccs, csapat, be) values (uid, p_meccs, p_csapat, be) returning id into fid;
+  return jsonb_build_object('id', fid, 'mi', p_csapat, 'ok', ok, 'be', be, 'csoport', m ->> 'cs',
+    'adat', (a - 'csapatok' - 'jeldef') || jsonb_build_object('csapatok', jsonb_build_object(p_csapat::text, a #> array['csapatok', p_csapat::text], ok::text, a #> array['csapatok', ok::text])));
+end $$;
+
+-- A futás eredménye. Az edző csak a saját, éppen futó kérését zárhatja le; ez a saját tervébe kerül, amelyet egyébként is szabadon ír.
+create or replace function public.ai_kesz(p_id uuid, p_terv jsonb, p_hiba text, p_be integer, p_ki integer) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo();
+begin
+  if octet_length(p_terv::text) > 60000 then raise exception 'hibas_terv' using errcode = '22023'; end if;
+  update edzoi.ai_futasok f set allapot = case when p_terv is null then 'hiba' else 'kesz' end, terv = p_terv, hiba = left(p_hiba, 40), token_be = p_be, token_ki = p_ki, vege = now()
+    where f.id = p_id and f.tulaj = uid and f.allapot = 'fut';
+end $$;
+
+-- A saját legutóbbi futásom egy meccshez; null, ha nincs, vagy már átkerült a tervbe. Négy perc után a félbemaradt futás hibának számít.
+create or replace function public.ai_allapot(p_meccs integer) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo();
+begin
+  return (select case when f.allapot <> 'atveve' then jsonb_build_object('id', f.id, 'csapat', f.csapat, 'kezdve', f.kezdve, 'terv', f.terv,
+      'allapot', case when f.allapot = 'fut' and f.kezdve <= now() - interval '4 minutes' then 'hiba' else f.allapot end,
+      'hiba', case when f.allapot = 'fut' and f.kezdve <= now() - interval '4 minutes' then 'ido' else f.hiba end) end
+    from edzoi.ai_futasok f where f.tulaj = uid and f.meccs = p_meccs order by f.kezdve desc limit 1);
+end $$;
+
+-- A terv bekerült a meccstervbe (vagy a hibát látta az edző): a példányra itt már nincs szükség.
+create or replace function public.ai_atveve(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo();
+begin
+  update edzoi.ai_futasok f set allapot = 'atveve', terv = null, be = '{}' where f.id = p_id and f.tulaj = uid and f.allapot <> 'fut';
+end $$;
+
 -- A saját fiók és minden hozzá tartozó adat törlése.
 create or replace function public.fiok_torles() returns void
 language plpgsql security definer set search_path = '' as $$
@@ -320,11 +398,13 @@ end $$;
 revoke all on function public.sajat_allapot(), public.kerelem_bekuldes(text, text, text, boolean), public.admin_kerelmek(),
   public.admin_dontes(uuid, text), public.admin_uj_jelszo(uuid), public.fiok_torles(),
   public.edzoi_meccsek(), public.edzoi_bajnoksag(integer), public.edzoi_meccsszam(integer, integer), public.tervek(), public.terv(uuid, integer),
-  public.terv_mentes(integer, integer, jsonb, integer), public.terv_torles(uuid), public.terv_megosztas(uuid, text), public.terv_megosztas_vissza(uuid, uuid) from public, anon;
+  public.terv_mentes(integer, integer, jsonb, integer), public.terv_torles(uuid), public.terv_megosztas(uuid, text), public.terv_megosztas_vissza(uuid, uuid),
+  public.ai_indit(integer, integer, integer, jsonb), public.ai_kesz(uuid, jsonb, text, integer, integer), public.ai_allapot(integer), public.ai_atveve(uuid) from public, anon;
 grant execute on function public.sajat_allapot(), public.kerelem_bekuldes(text, text, text, boolean), public.admin_kerelmek(),
   public.admin_dontes(uuid, text), public.admin_uj_jelszo(uuid), public.fiok_torles(),
   public.edzoi_meccsek(), public.edzoi_bajnoksag(integer), public.edzoi_meccsszam(integer, integer), public.tervek(), public.terv(uuid, integer),
-  public.terv_mentes(integer, integer, jsonb, integer), public.terv_torles(uuid), public.terv_megosztas(uuid, text), public.terv_megosztas_vissza(uuid, uuid) to authenticated;
+  public.terv_mentes(integer, integer, jsonb, integer), public.terv_torles(uuid), public.terv_megosztas(uuid, text), public.terv_megosztas_vissza(uuid, uuid),
+  public.ai_indit(integer, integer, integer, jsonb), public.ai_kesz(uuid, jsonb, text, integer, integer), public.ai_allapot(integer), public.ai_atveve(uuid) to authenticated;
 
 revoke all on function public.edzoi_feltoltes(text, jsonb) from public, authenticated;
 grant execute on function public.edzoi_feltoltes(text, jsonb) to anon;
