@@ -5,7 +5,7 @@
 // A számokat itt, a program írja a tervhez: Claude csak hivatkozik rájuk. Ami számot mégis a szövegbe ír, az csak akkor marad, ha a hivatkozott tényekben szerepel.
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 
-const VALTOZAT = 4; // minden módosításnál eggyel több: a függvény címét megnyitva látszik, melyik változat fut a Supabase-ben
+const VALTOZAT = 5; // minden módosításnál eggyel több: a függvény címét megnyitva látszik, melyik változat fut a Supabase-ben
 const MODELL = "claude-opus-5-5";
 const IDO = 140_000; // az ingyenes Supabase-csomagban egy futás legfeljebb 150 másodperc
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -22,8 +22,14 @@ export function posztja(j: any, A: any, be: any): string {
   if (j.kapus) return "kapus";
   const kezi = A.utanpotlas || !j.pz ? POSZT[be?.poszt?.[j.id]] : undefined, lap = POSZT[j.pz] || (j.pz === "G" ? "kapus" : ""), p: string[] = j.p || [], jel: string[] = [];
   if (!kezi && (A.utanpotlas || !j.pz)) {
-    if (p.includes("C") && j.pz !== "C") jel.push("a jegyzőkönyvek szerint centerben játszik");
-    if (p.includes("B") && j.pz !== "B" && A.posztproba?.B?.[3]) jel.push("a jegyzőkönyvek szerint ő fogja a centert");
+    // az adatlapot megerősíteni vagy cáfolni is kell: két „bekk” közül lehet, hogy csak az egyik fogja valóban a centert
+    const ritka = (k: string) => j.p && j.pz === k && (j.pr?.[k]?.[0] || 0) < .08; // egyenlő elosztásnál kb. 8% jutna rá
+    if (p.includes("C")) jel.push("a jegyzőkönyvek szerint centerben játszik");
+    else if (ritka("C")) jel.push("a jegyzőkönyvek szerint ritkán játszik centerben");
+    if (A.posztproba?.B?.[3]) {
+      if (p.includes("B")) jel.push("a jegyzőkönyvek szerint ő fogja a centert");
+      else if (ritka("B")) jel.push("a jegyzőkönyvek szerint ritkán fog centert");
+    }
   }
   if (p.includes("K")) jel.push("a csapat egyik legtöbbet lövő játékosa akcióból");
   return [kezi ? `${kezi} (az edző adta meg)` : lap ? lap + (A.utanpotlas ? " (adatlap)" : "") : "nincs megadott posztja", ...jel].join("; ");
@@ -126,7 +132,7 @@ A posztok a szabványos elnevezések, mindig ezeket használd:
 - rosszkéz hátsó, rosszkéz szélső: ugyanez a másik, a balkezeseknek kedvező oldalon.
 Honnan való a poszt:
 - Felnőtteknél a szövetségi adatlapról, és biztosra vehető.
-- Utánpótlásban az „(adatlap)” jelzésű poszt gyakran elavult. Ha mellette az áll, hogy a jegyzőkönyvek szerint centerben játszik vagy ő fogja a centert, akkor ezen a meccsen is ezzel a szereppel számolj.
+- Utánpótlásban az „(adatlap)” jelzésű poszt gyakran elavult. Ha mellette az áll, mit mutatnak a jegyzőkönyvek (centerben játszik, ő fogja a centert, vagy ezt ritkán teszi), az az erősebb: ezen a meccsen is ezzel a szereppel számolj.
 - „Az edző adta meg”: mindig ez az érvényes.
 - Akinek nincs megadott posztja, arról csak azt a szerepet írd, amelyet a jegyzőkönyvek mutatnak; ha ilyen sincs, ne állíts róla posztot.
 
@@ -135,14 +141,15 @@ Az ellenfél összeállítása a meccs előtt nem ismert. Mindig abból indulj k
 A kifejezések jelentése:
 - akció: lövés felállt támadásból; ziccer: megúszás, egyedül a kapussal szemben, jellemzően gyors indításból. A visszaúszás a ziccergólok ellen segít, az akciógólok ellen a lövők fogása;
 - támadóhiba: szabálytalanság támadásban (például a center ellöki a védőt), nem rossz passz vagy labdavesztés. Aki sokat vét, azzal szemben tiszta, kitartott védekezéssel lehet labdát nyerni;
-- személyi hiba: kiállítás vagy okozott büntető.
+- személyi hiba: kiállítás vagy okozott büntető;
+- büntetővédés: a kapusok a kapura tartó büntetőknek átlagosan csak 13–19%-át védik, ezért az ilyen arány nem gyengeség.
 
 # Hogyan építsd fel a tervet
 Keresd meg azt a néhány dolgot, ami ezt a meccset eldöntheti, és abból indulj ki:
 - Hol találkozik a mi erősségünk az ő gyengéjükkel? Melyik centerünk támadja melyik bekkjüket, és mi történik, ha a bekkjük két személyi hibánál jár? A harmadik személyi hibával (kiállítás vagy okozott büntető) a játékos végleg kiszáll.
-- Kik a kintről eredményes lövőik, és kik lőnek sokat rossz aránnyal? Az előbbieket szorosan kell fogni, az utóbbiaknak hagyható a lövés. Nálunk kinek a lövését kell kijátszani, és ki lőjön kevesebbet?
+- Kik a kintről eredményes lövőik, és kik lőnek sokat rossz aránnyal? Az előbbieket szorosan kell fogni, az utóbbiaknak hagyható a lövés. Nálunk kinek a lövését kell kijátszani, és ki lőjön kevesebbet? Ha valakitől elveszed a lövést, mondd meg, ki vállalja helyette.
 - Ki játssza be az emberelőnyeiket, és kinek a lövését zárja a hátrányvédekezésünk? Nálunk ki lőjön emberelőnyből?
-- Ki fogja a centerüket, és ki váltja, ha kiállításokat szed össze? Utánpótlásban a center is beugorhat bekknek és a bekk centernek.
+- Ki fogja a centerüket, és ki váltja, ha kiállításokat szed össze? Mindkettőt nevezd meg. Elsőként az fogja, aki ezt a szerepet eddig is játszotta, vagy akit az edző bekknek adott meg. Aki ritkán fog centert, annak azért kevés a kiállítása a center fogásakor, mert ritkán van ott: ez nem bizonyítja, hogy jól fogná. Beugrónak jó lehet, de ezt ne a kevés kiállítással indokold. Utánpótlásban a center is beugorhat bekknek és a bekk centernek.
 - A párosításban posztot poszttal állíts szembe: a centerükre bekk, a legeredményesebb szélsőjükre és hátsójukra jól védekező szélső vagy hátsó jusson. A fogó játékos kevés személyi hibája és sok labdaszerzése, blokkja jó jel.
 
 Mielőtt leírsz egy pontot, ellenőrizd:
@@ -169,7 +176,8 @@ A karakterszám a jelekkel együtt értendő, a nevek nélkül.
 
 # Írásmód
 - Természetes, tiszta magyar vízilabda-nyelv, teljes, gördülékeny mondatok. A csapatnak tegező többes számban szólj („játsszátok”, „zárjátok”), egy megnevezett játékosról harmadik személyben („fogja”, „lépjen ki”).
-- A játékosokat a szövegben kapcsos zárójeles jellel nevezd meg, például {E11}. A jel helyére a program a nevet és a sapkaszámot írja, ezért a jelhez ne tegyél toldalékot és sapkaszámot, és úgy fogalmazz, hogy a név ragozatlan maradjon: „A centerük {E11}: előtte zárjatok.”, „{E4} ellen”, „{M11} lövését”.
+- A játékosokat a szövegben kapcsos zárójeles jellel nevezd meg, például {E11}. A jel helyére a program a nevet és a sapkaszámot írja, ezért a jelhez ne tegyél toldalékot és sapkaszámot, és úgy fogalmazz, hogy a név ragozatlan maradjon: „A centerük {E11}: előtte zárjatok.”, „{E4} ellen”, „{M11} lövését”. A név után ne álljon „játékost” vagy hasonló toldalékpótló szó.
+- Ügyelj rá, kié a center: az ellenfél bekkje a mi centerünket fogja („a centerünket fogó {E4}”), a mi bekkünk az övékét („a centerüket fogó {M2}”).
 - Statisztikai számot ne írj a szövegbe (a szabályra utaló „két személyi hibánál” rendben van, betűvel). A hivatkozott tények szövegét a program minden pont alá kiírja. Tényazonosítót csak a tenyek mezőbe írj.
 - Az ellenőrzésedről ne írj a tervbe (például „ez összhangban van a másik feladattal”): az edzőnek csak a teendő és az oka kell.`;
 
@@ -264,7 +272,7 @@ export async function kiszolgal(req: Request): Promise<Response> {
       if (v.valasz) {
         const e = ellenoriz(v.valasz, o.tenyek, o.jatekos);
         if (e.kiesett.length) console.warn("Az ellenőrzésen kiesett:", JSON.stringify(e.kiesett));
-        if (Object.values(e.terv.r).flat().length >= 4) terv = e.terv; else hiba = "csonka";
+        if (Object.values(e.terv.r).flat().length >= 4) terv = { ...e.terv, be: f.be }; else hiba = "csonka";
       } else hiba = v.hiba!;
     } catch (e) {
       console.error(e);

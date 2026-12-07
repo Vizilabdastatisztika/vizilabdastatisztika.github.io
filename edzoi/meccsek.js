@@ -203,7 +203,7 @@ const ment=()=>{try{localStorage.setItem(KEY,JSON.stringify(szuro))}catch(e){}};
 
 async function bajnoksag(id){const k=String(id);if(!cache.has(k)){const a=await rpc('edzoi_bajnoksag',{p_id:+id});if(!a)return null;cache.set(k,a)}return cache.get(k)}
 
-return{esc,nf,today,napRovid,napHosszu,rovidBaj,fejlec,sajat,valaszt,bajnoksag,POSZT,allithato,posztBe,posztSzo,lapSzo,szamSzo,felallas,posztAd(id,v){v?posztok()[id]=v:delete posztok()[id];ment()},
+return{esc,nf,today,napRovid,napHosszu,rovidBaj,fejlec,sajat,valaszt,bajnoksag,POSZT,posztok,allithato,posztBe,posztSzo,lapSzo,szamSzo,felallas,posztAd(id,v){v?posztok()[id]=v:delete posztok()[id];ment()},
   init(f){rpc=f},
   async kiirt(bid,mid){return(await tolt()).find(b=>String(b.id)===String(bid))?.meccsek.some(m=>String(m.id)===String(mid))},
   ures(){lista=null;cache.clear();szuro={b:'',q:'',sajat:[]};par={};try{localStorage.removeItem(KEY)}catch(e){}for(const i of ['m-lista','m-meccs','fej','m-friss'])$(i).textContent='';$('m-keres').value=''},

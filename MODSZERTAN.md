@@ -142,7 +142,7 @@ Korlátok: a bajnoki átlaghoz mért eltérés részben a csapat általános ere
 - **Felnőtt:** az adatlap posztja rögzített. Az edző csak azt adhatja meg, ami ott hiányzik.
 - **Utánpótlás:** az adatlap gyakran elavult, ezért az edző mindkét csapatnál átállíthatja.
 
-**Mit mutatnak a számok.** Utánpótlásban, és ahol az adatlapon nincs poszt, az oldal és Claude jelzést kap, ha az események más szerepre utalnak (`POSZTOK`, `posztok`). Ha az edző megadja a posztot, a jelzés eltűnik.
+**Mit mutatnak a számok.** Utánpótlásban, és ahol az adatlapon nincs poszt, az oldal és Claude jelzést kap, ha az események más szerepre utalnak (`POSZTOK`, `posztok`). Ha az edző megadja a posztot, a jelzés eltűnik. Claude azt is megkapja, ha a számok megerősítik az adatlapot, vagy ha a center, illetve a bekk a csapata ilyen eseményeinek 8%-át sem adja („ritkán játszik centerben”, „ritkán fog centert”): több „bekk” közül így derül ki, melyik fogja valóban a centert.
 
 | Jelzés | Amit számol | Feltétel |
 |---|---|---|
