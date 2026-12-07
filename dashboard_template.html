@@ -468,7 +468,7 @@ const MET=[
   {t:'Lövéshatékonyság',n:'g',d:['sh'],good:1,sub:'Gól az összes lövésből, büntetővel együtt.',min:10,u:'lövés'},
   {t:'Gólpassz',n:'a',good:1},
   {t:'Emberelőny',n:'mu',team:1,good:1,sub:'Az ellenfél kiállításai, a büntetőt érő hibák nélkül.'},
-  {t:'Kiharcolt kiállítás',n:'ed',good:1,sub:'Ahol a helyszínen rögzítették, ki harcolta ki. Ez nem minden kiállításnál történik meg, ezért kevesebb lehet az emberelőnyök számánál.'},
+  {t:'Kiharcolt kiállítás',n:'ed',good:1,sub:'Ahol a helyszínen rögzítették, ki harcolta ki. Ez nem minden kiállításnál történik meg, ezért kevesebb lehet az ellenfél kiállításainál.'},
   {t:'Emberelőnyös gól',n:'xg',good:1},
   {t:'Emberelőny-kihasználás',n:'xg',d:['mu'],good:1,sub:'Emberelőnyös gól az emberelőnyökből (az ellenfél kiállításaiból). Játékosoknál a saját emberelőnyös lövéseikből.',pd:['xs'],min:3,u:'lövés emberelőnyben'},
   {t:'Kiharcolt büntető',n:'pd',good:1},
@@ -596,6 +596,9 @@ for(const r of L.rows)if(r.t>=0)for(const k of KEYS)if(r[k])LTOT[r.t][k]=z(LTOT[
 for(const g of LG)[g.h,g.a].forEach((t,x)=>{for(const[k,v]of Object.entries(g.tev[x]))LTOT[t][k]=z(LTOT[t][k])+v});
 const perGame=(o,m,n)=>m.d?valOf(o,m):n?z(o[m.n])/n:null;
 const LALL={};for(const o of LTOT)for(const[k,v]of Object.entries(o))LALL[k]=z(LALL[k])+v;
+// Ahol a kiállítások legalább negyedénél nem rögzítették, ki harcolta ki, ott a kihasználás a rögzített, kiharcolt kiállításokból számol (MODSZERTAN.md, 3. pont)
+if(z(LALL.mu)-z(LALL.ed)>=.25*z(LALL.mu)&&z(LALL.mu)){MET.splice(MET.findIndex(m=>m.n==='mu'),1);const m=MET.find(m=>m.d?.[0]==='mu');m.d=['ed'];
+  m.sub='Emberelőnyös gól a kiharcolt kiállításokból. Ebben a bajnokságban sok kiállításnál nem rögzítették, ki harcolta ki, ezért az érték a valósnál magasabb lehet. Játékosoknál a saját emberelőnyös lövéseikből.'}
 const lgAvg=m=>perGame(LALL,m,2*LG.length);
 const lgRank=(m,ti)=>{if(!m.good)return null;const me=perGame(LTOT[ti],m,TG[ti].length);if(me==null)return null;return 1+LT.filter((_,t)=>{const v=perGame(LTOT[t],m,TG[t].length);return t!==ti&&v!=null&&(v-me)*m.good>1e-9}).length};
 

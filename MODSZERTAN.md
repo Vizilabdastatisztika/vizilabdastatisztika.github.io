@@ -92,6 +92,8 @@ Blokk (BR), megnyert sprint / „labdaelhozás” (CS), sarokdobás (CT), labdab
 ### Emberelőny-kihasználás (saját mutató, nem az IVR-é)
 Csapatnál: emberelőnyös gól / az ellenfél kiállításai (EF, EC, EN, ES, SR; büntetős hiba és ötösdobás-párbaj nélkül). 2026. 12. 07. előtt a nyilvános kimutatás a „kiállítás róla” (ER) eseményekkel osztott. Azt nem minden kiállításnál rögzítik: az OB I-ben kb. 2%, az országos utánpótlásban 8–16%, néhány kis bajnokságban a kiállítások fele hiányzik, ezért a kihasználás túl magasnak látszott. A nyilvános oldal és az edzői felület most ugyanúgy számol. Játékosnál a nevező a saját emberelőnyös lövései. A játékosok pontja nem változott.
 
+**Kivétel:** ahol a bajnokság kiállításainak legalább 25%-ánál hiányzik az ER esemény, ott a nyilvános kimutatás az eredeti módon, az ER eseményekkel oszt, és nem mutatja az „Emberelőny” sort. Ezt a program bajnokságonként, minden frissítéskor az aktuális adatokból dönti el. Az így számolt érték a valósnál magasabb lehet (ezt az oldal is kiírja), ezért más bajnokságokéval nem vethető össze. 2026. 12. 07-én hat bajnokság ilyen: DVL Gyermek III. és Baby, Észak-Keleti Gyermek III., Gyermek IV. és Baby, Dél-Keleti Baby. Az edzői felület bajnokságait ez nem érinti.
+
 ### Csapatszintű események (nincs hozzájuk játékos)
 Időkérés (TO), kiharcolt sarokdobás (CT), labdabirtoklás-váltás (PS), sárga lap a kispadnak (YC), kapuscsere (GK). Ezek a csapatstatisztikában szerepelnek. A negyedenkénti eredményt a gólesemények negyedéből számoljuk.
 
