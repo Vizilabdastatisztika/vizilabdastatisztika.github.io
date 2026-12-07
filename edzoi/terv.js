@@ -160,12 +160,14 @@ function figyel(S){clearTimeout(figyelo);if(akt!==S||!S.fut0)return;
     if(f)futas(S,f);else{S.fut0=null;const o=await meccshez({id:S.meccs.b,nev:S.meccs.bn},S.meccs,S.A).catch(()=>null);if(akt===S&&o)rajzol(o);return}   // egy másik ablak már átvette
     rajzol(S);scrollTo(0,0)},3000)}
 
-// Claude terve a meccstervbe: a jelek helyére a nevek kerülnek; amit az edző írt vagy átírt, megmarad
+// Claude terve a meccstervbe: a jelek helyére a nevek kerülnek. Amit az edző írt vagy átírt, megmarad; a változatlanul átvett szabályalapú javaslat nem,
+// mert azt nem ő írta, és Claude pontjait ismételné
+const atvett=(S,p)=>p.m&&!p.i&&!p.t&&(S.jszov??=new Set([...Javaslat.TAMADAS,...Javaslat.VEDEKEZES,...Javaslat.SAJAT,...parba(S.meccs).flatMap(t=>S.A?.csapatok[t]&&S.A.csapatok[masik(S.meccs,t)]?Javaslat.keszit(S.A,t,masik(S.meccs,t)).jat:[])].map(j=>j.c))).has(p.s);
 function beir(S,f){const m=S.meccs,a=S.adat,T=f.terv,mind=parba(m).flatMap(t=>S.A?.csapatok[t]?.jatekosok||[]),J=k=>mind.find(j=>j.id===T.jatekos?.[k]),jel=k=>{const j=J(k);return j?`${j.n||'név nélkül'} (${j.s})`:'?'};
   const cs={M:nev(m,f.csapat),E:nev(m,masik(m,f.csapat))},ir=s=>szoveg(s,2000).replace(/\{([ME]\w+)\}/g,(x,k)=>jel(k));
   const teny=x=>{const s=szoveg(x?.s,250),k=szoveg(x?.ki,12),n=cs[k]||(J(k)?jel(k):'Egymás ellen');return`${n}: ${s}.`};
   if(a.mi!==f.csapat){a.mi=f.csapat;a.parok=[];for(const k in a.r)a.r[k]=a.r[k].filter(p=>!p.m)}
-  for(const k in RESZ){const en=a.r[k].filter(p=>!p.ai&&p.s.trim());a.r[k]=[...lista(T.r?.[k]).slice(0,PONT-en.length).map(p=>({s:ir(p.s),i:ir(p.i),t:lista(p.t).map(teny),m:p.m,ai:1})),...en]}
+  for(const k in RESZ){const en=a.r[k].filter(p=>!p.ai&&p.s.trim()&&!atvett(S,p));a.r[k]=[...lista(T.r?.[k]).slice(0,PONT-en.length).map(p=>({s:ir(p.s),i:ir(p.i),t:lista(p.t).map(teny),m:p.m,ai:1})),...en]}
   const par=j=>j&&{id:j.id,n:j.n||'',s:String(j.s??''),...(j.o.m&&!j.kapus?{v:[z(j.o.g),j.o.m]}:{})},en=a.parok.filter(p=>!p.ai&&(p.ok||p.mi||p.j.trim()));
   a.parok=[...en,...lista(T.parok).filter(p=>J(p.ok)&&!en.some(x=>x.ok?.id===J(p.ok).id)).map(p=>({ok:par(J(p.ok)),mi:p.mi&&J(p.mi)?(({v,...x})=>x)(par(J(p.mi))):null,j:ir(p.j),ai:1}))].slice(0,PAR);
   a.lenyeg=ir(T.lenyeg);a.ai=f.id;S.adat=norm(a,m);S.mod='olvas';S.aihiba='';
@@ -178,7 +180,7 @@ function indito(S){const m=S.meccs,A=S.A,van=!ures(norm(S.adat,m)),keves=parba(m
   const sor=(j,t)=>{const be=posztBe(j),ki=S.be.ki.has(j.id);return`<li${ki?' class="nincs"':''}><b>${esc(j.s)}</b><span>${esc(j.n||'név nélkül')}</span>${j.kapus?'<span class="halk">kapus</span>':`<select aria-label="${esc('Poszt: '+(j.n||''))}" data-m="poszt" data-j="${+j.id}"><option value="">${esc((p=>p?p+' (becslés)':'nincs egyértelmű')(Meccsek.posztSzo(j,A,true)))}</option>${PV.map(([k,n])=>`<option value="${k}"${be===k?' selected':''}>${n}</option>`).join('')}</select>`}<label class="chk"><input type="checkbox" data-m="nincs" data-j="${+j.id}"${ki?' checked':''}><span>Nem játszik</span></label></li>`};
   return`${csapatok(S)}<section class="indit"><h2>${van?'Új terv készítése':'Készítsd el a meccstervet'}</h2>
     <p>Claude, egy mesterséges intelligencia összeveti a két csapat és a játékosok idei számait, és konkrét tervet ír: min múlik a meccs, ki mit csináljon, ki kit fogjon. Utána szabadon átírhatod.</p>
-    ${van?'<p>A Claude által írt pontok és párosítások helyére újak kerülnek. Amit te írtál vagy átírtál, és a jegyzeted, megmarad.</p>':''}
+    ${van?'<p>A Claude által írt és a javaslatokból átvett pontok helyére újak kerülnek. Amit te írtál vagy átírtál, és a jegyzeted, megmarad.</p>':''}
     ${S.aihiba?`<p class="rossz" role="alert">${esc(S.aihiba)}</p>`:''}
     ${keves.length?`<p class="figy">Ehhez mindkét csapatnak legalább 3 lejátszott meccse kell. ${keves.map(t=>`${esc(nev(m,t))}: ${z(A?.csapatok[t]?.m)} meccs`).join(', ')}.</p>`:''}
     <div class="gombok"><button type="button" class="nagy" data-a="keszit"${keves.length||!A||mult(m)?' disabled':''}>Terv készítése</button>${van?'<button type="button" class="alt" data-a="olvas">Mégse</button>':'<button type="button" class="alt" data-a="szerk">Magam írom meg</button>'}</div>

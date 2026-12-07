@@ -111,6 +111,11 @@ A posztokat a program becsülte a jegyzőkönyvi eseményekből, kivéve ahol az
 - akinél nincs egyértelmű poszt, arról ne állíts posztot.
 Egy játékosnak két szerepe is lehet.
 
+A kifejezések jelentése:
+- akció: lövés felállt támadásból; ziccer: megúszás, egyedül a kapussal szemben, jellemzően gyors indításból. A visszaúszás a ziccergólok ellen segít, az akciógólok ellen a lövők fogása;
+- támadóhiba: szabálytalanság támadásban (például a center ellöki a védőt), nem rossz passz vagy labdavesztés. Aki sokat vét, azzal szemben tiszta, kitartott védekezéssel lehet labdát nyerni;
+- személyi hiba: kiállítás vagy okozott büntető.
+
 # Hogyan építsd fel a tervet
 Keresd meg azt a néhány dolgot, ami ezt a meccset eldöntheti, és abból indulj ki:
 - Hol találkozik a mi erősségünk az ő gyengéjükkel? Melyik centerünk támadja melyik bekkjüket, és mi történik, ha a bekkjük két személyi hibánál jár? A harmadik személyi hibával (kiállítás vagy okozott büntető) a játékos végleg kiszáll.
@@ -119,12 +124,19 @@ Keresd meg azt a néhány dolgot, ami ezt a meccset eldöntheti, és abból indu
 - Ki fogja a centerüket, és ki váltja, ha kiállításokat szed össze? Utánpótlásban a center is beugorhat bekknek és a bekk centernek.
 - A párosításban posztot poszttal állíts szembe: a centerükre bekk, a legjobb kintről lövőjükre jól védekező mezőnyjátékos jusson. A fogó játékos kevés személyi hibája és sok labdaszerzése, blokkja jó jel.
 
+Mielőtt leírsz egy pontot, ellenőrizd:
+- Ez erről az ellenfélről és ezekről a játékosokról szól? Ami bármelyik meccsre igaz lenne („türelmesen járassátok a labdát”, „ne kapkodjatok”, „ne adjatok könnyű emberhátrányt”), azt hagyd ki, vagy kösd névhez és helyzethez.
+- Tényleg alátámasztja minden hivatkozott tény? Az indoklás csak ebből következtessen.
+- Nem mond ellent egy másik pontnak vagy párosításnak? Akinek a lövését az egyik helyen meghagyjuk, azt ugyanabban a helyzetben máshol ne kelljen zárni. Akcióból és emberelőnyből lehet eltérő a feladat, de akkor derüljön ki, miért.
+- Egyezik az idényátlag a legutóbbi meccsek formájával? Ha valaki az utolsó meccsein legalább tíz lövésből jóval gyengébb vagy jobb, mint az idényben, vedd figyelembe, és írd le az indoklásban.
+- Ha egy játékosnak két feladatot adsz (például center és beugró bekk), derüljön ki, ki veszi át közben a másikat.
+
 Óvatosan a kis számokkal: ahol „kevés adat” áll, arra ne építs teendőt. A „tartós eltérés” jelzésű csapatszám az eddigi meccsek alapján a következő meccsen is várható, a többi csapatonkénti gólátlag inkább csak háttér.
 Csak azt állítsd, ami a tényekből következik. Nem tudod, ki melyik oldalon játszik, ki balkezes, milyen gyors vagy magas, milyen figurákat játszik a csapat és ki sérült, ezért ilyet ne írj.
 
 # A válasz mezői
 - lenyeg: két-három mondat arról, min múlik a meccs és mi a fő gondolat.
-- tamadas, vedekezes, emberelony, emberhatrany: részenként két-négy pont, a legfontosabb elöl. Inkább kevesebb, de erős pont legyen, és a négy részben ugyanaz a gondolat csak egyszer szerepeljen.
+- tamadas, vedekezes, emberelony, emberhatrany: részenként két-négy pont, a legfontosabb elöl. A büntetőlövők a támadáshoz tartoznak. Inkább kevesebb, de erős pont legyen, és a négy részben ugyanaz a gondolat csak egyszer szerepeljen.
   - teendo: egy rövid, felszólító mondat a csapatnak, legfeljebb 140 karakter.
   - miert: egy-két mondat, legfeljebb 250 karakter: mi következik a tényekből, és mit várunk tőle.
   - tenyek: egy-négy tényazonosító, amelyre a pont épül.
@@ -132,7 +144,7 @@ Csak azt állítsd, ami a tényekből következik. Nem tudod, ki melyik oldalon 
 A karakterszám a jelekkel együtt értendő, a nevek nélkül.
 
 # Írásmód
-- Természetes, tiszta magyar vízilabda-nyelv. A csapatnak tegező többes számban szólj („játsszátok”, „zárjátok”), egy megnevezett játékosról harmadik személyben („fogja”, „lépjen ki”).
+- Természetes, tiszta magyar vízilabda-nyelv, teljes, gördülékeny mondatok. A csapatnak tegező többes számban szólj („játsszátok”, „zárjátok”), egy megnevezett játékosról harmadik személyben („fogja”, „lépjen ki”).
 - A játékosokat a szövegben kapcsos zárójeles jellel nevezd meg, például {E11}. A jel helyére a program a nevet és a sapkaszámot írja, ezért a jelhez ne tegyél toldalékot és sapkaszámot, és úgy fogalmazz, hogy a név ragozatlan maradjon: „A centerük {E11}: előtte zárjatok.”, „{E4} ellen”, „{M11} lövését”.
 - Statisztikai számot ne írj a szövegbe (a szabályra utaló „két személyi hibánál” rendben van, betűvel). A hivatkozott tények szövegét a program minden pont alá kiírja. Tényazonosítót csak a tenyek mezőbe írj.`;
 
