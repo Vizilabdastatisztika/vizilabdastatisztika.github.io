@@ -18,7 +18,7 @@
   <div class="bar"><a href="../">Vízilabda statisztika</a><span id="who" hidden><span id="mail"></span><button id="out" class="link" type="button">Kilépés</button></span><button class="theme" type="button" aria-pressed="false" aria-label="Sötét mód" title="Világos vagy sötét mód"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button></div>
   <h1 id="cim">Edzői felület</h1>
   <div id="fej" hidden></div>
-  <nav id="ful" hidden aria-label="Nézetek"><a href="#meccsek">Meccsek</a><a href="#kerelmek">Kérelmek</a></nav>
+  <nav id="ful" hidden aria-label="Nézetek"><a href="#meccsek">Meccsek</a><a href="#tervek">Tervek</a><a href="#kerelmek" hidden>Kérelmek</a></nav>
 </div></header>
 <main class="wrap">
   <p id="msg" role="status" aria-live="polite" hidden></p>
@@ -61,19 +61,23 @@
     <div id="m-lista"></div>
     <p id="m-friss" class="note"></p>
   </div>
-  <div id="v-meccs" hidden><a class="vissza" href="#meccsek">Minden meccs</a><div id="m-meccs"></div></div>
+  <div id="v-meccs" hidden><a class="vissza" id="vissza" href="#meccsek">Minden meccs</a><div id="m-meccs"></div></div>
+
+  <div id="v-tervek" hidden><h2>Tervek</h2><div id="t-lista"></div></div>
 
   <section id="v-admin" hidden><h2>Kérelmek</h2><div class="seg" id="szuro" role="group" aria-label="Szűrés állapot szerint"></div><ul id="lista"></ul></section>
 
   <div id="v-fiok" hidden>
   <details id="d-jelszo"><summary>Jelszó módosítása</summary><form id="f-jelszo"><label for="regi">Jelenlegi jelszó</label><input id="regi" type="password" autocomplete="current-password" required maxlength="72"><label for="ujjelszo">Új jelszó (legalább 10 karakter)</label><input id="ujjelszo" type="password" autocomplete="new-password" required minlength="10" maxlength="72"><label class="chk"><input class="mutat" type="checkbox"><span>Jelszó mutatása</span></label><button>Jelszó módosítása</button></form></details>
-  <details id="d-torles"><summary>Fiók törlése</summary><p>A fiókod, a kérelmed és minden hozzá tartozó adat véglegesen törlődik.</p><button id="torol" class="bad" type="button">Fiókom törlése</button></details>
+  <details id="d-torles"><summary>Fiók törlése</summary><p>A fiókod, a kérelmed és a meccsterveid véglegesen törlődnek, azoknál is, akikkel megosztottad őket.</p><button id="torol" class="bad" type="button">Fiókom törlése</button></details>
   </div>
 </main>
 <footer class="wrap"><a href="adatkezeles.html">Adatkezelési tájékoztató</a></footer>
+<div id="nyomtat"></div>
 <script src="supabase.js"></script>
 <script src="javaslat.js"></script>
 <script src="meccsek.js"></script>
+<script src="terv.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

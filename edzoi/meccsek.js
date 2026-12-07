@@ -11,12 +11,13 @@ const dt=s=>new Date(s.slice(0,10)+'T00:00Z'),today=()=>new Intl.DateTimeFormat(
 const napHosszu=s=>(s.slice(0,4)===today().slice(0,4)?LONG:LONGY).format(dt(s)),napRovid=s=>s?SHORT.format(dt(s)):'';
 const RES={gy:['Gy','győzelem'],ogy:['ÖGy','győzelem ötösdobással'],d:['D','döntetlen'],ov:['ÖV','vereség ötösdobással'],ve:['V','vereség']};
 
-let rpc,lista=null,cache=new Map(),szuro={b:'',q:'',sajat:[]},par={};
+let rpc,lista=null,lekert=0,cache=new Map(),szuro={b:'',q:'',sajat:[]},par={};
 try{szuro={...szuro,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const rovidBaj=n=>n.replace(/^(Telekom|E\.ON|MOL) /,'').replace(/^Országos /,'').replace(/ Bajnokság$/,'');
 
-async function tolt(){if(!lista)lista=await rpc('edzoi_meccsek');return lista}
+// a sokáig nyitva hagyott lap félóránként újra lekéri a kiírást, és ha közben frissült, a bajnokságok számait is
+async function tolt(){if(!lista||Date.now()-lekert>18e5){const l=await rpc('edzoi_meccsek');if(lista?.[0]?.frissitve!==l[0]?.frissitve)cache.clear();lista=l;lekert=Date.now()}return lista}
 
 // ---------------------------------------------------------------- lista
 function rajzolLista(){
@@ -39,7 +40,7 @@ function rajzolLista(){
 const sapka=(c,k,f)=>`<svg class="sapka" viewBox="0 0 200 206" aria-hidden="true"><path class="${c}z" d="M112 146C112 172 104 186 92 200M134 146C136 172 130 188 120 202"/><path class="${c}" d="M16 122C10 48 54 8 104 8s92 40 84 112c-1 16-8 24-22 24H38c-14 0-21-8-22-22z"/><path class="${c}v" d="M104 8C84 40 80 92 86 144M104 8c38 24 54 62 56 100"/><circle class="${c}f" cx="130" cy="116" r="35"/><circle class="${c}l" cx="130" cy="116" r="21"/></svg>`;
 const eredm=(j,t)=>{const h=j.h===t,f=h?j.hg:j.vg,a=h?j.vg:j.hg;return{f,a,r:f===a?'d':f>a?(j.ot?'ogy':'gy'):(j.ot?'ov':'ve'),e:h?j.v:j.h,h}};
 
-const RESZEK={javaslatok:'Javaslatok',csapatok:'Csapatok',jatekosok:'Játékosok'};
+const RESZEK={javaslatok:'Javaslatok',csapatok:'Csapatok',jatekosok:'Játékosok',terv:'Terv'};
 
 // egy mutató sora: a két érték és a helyezésük a mezőnyben (jobbra a jobb). x, y: {v: kiírt érték, d: darabszámok, h: helyezés}
 const P=(n,h)=>(n>1?3+(n-h)/(n-1)*94:50).toFixed(2)+'%';
@@ -49,6 +50,14 @@ const mutSor=(nev,sugo,x,y,n,A1,B1,atl)=>{const jobb=x.h&&y.h&&x.h!==y.h?(x.h<y.
     <span class="v${jobb===1?' jo':''}">${y.v}<small>${y.d||''}</small></span><span class="v halk atlc">${atl??''}</span></div>`};
 const mutFej=(n,A1,B1,atl)=>`<div class="mut fejl"><span></span><span class="v"><i class="p0"></i><span class="vh">${esc(A1)}</span></span><span class="sk"><em>${n}. hely</em><em>1. hely</em></span><span class="v"><i class="p1"></i><span class="vh">${esc(B1)}</span></span><span class="v halk atlc">${atl||''}</span></div>`;
 
+// a meccs fejléce. allas: a csapatnevek alatti szöveg (HTML), er: az eredmény, ha már lejátszották, nav: a fülek
+function fejlec(bn,m,{allas=()=>'',er='',ot=false,nav=''}){
+  $('fej').innerHTML=`<p class="mit">${esc(bn)}<br>${esc([m.cs.replace(/ – 1\. csoport$/,''),m.fordulo.toLowerCase()].filter(Boolean).join(', '))}</p>
+    <div class="par"><div class="cs">${sapka('w')}<h1>${esc(m.hn)}</h1><p>${allas(m.h)}</p></div>
+    <div class="mikor"><b${!er&&(m.halasztva||m.nincs_ido)?' class="sz0"':''}>${er?esc(er):m.halasztva?'halasztva':m.nincs_ido?esc(napRovid(m.ido)||'?'):esc(m.ido.slice(11))}</b><span>${m.ido?esc(napHosszu(m.ido)):'nincs kitűzött nap'}${!er&&m.nincs_ido&&!m.halasztva?'<br>az időpont még nincs meg':''}${ot?'<br>ötösdobással':''}</span>${m.hely?`<span>${esc(m.hely)}</span>`:''}</div>
+    <div class="cs">${sapka('k')}<h1>${esc(m.vn)}</h1><p>${allas(m.v)}</p></div></div>${nav}`;
+}
+
 function rajzolMeccs(b,m,A,r){
   const H=A.csapatok[m.h],V=A.csapatok[m.v],T=[H,V],ID=[m.h,m.v],cid=b.id;
   const url=j=>`../${cid}/#meccs-${j.id}`,nev=t=>A.csapatok[t]?.r??'?';
@@ -57,13 +66,10 @@ function rajzolMeccs(b,m,A,r){
   // helyezés: a meccs csoportjában, ha ott már játszott, különben a legutóbbi csoportjában
   const allas=t=>{const cs=A.tabella[m.cs]?.[t]?m.cs:jat(t).at(-1)?.cs,s=cs&&A.tabella[cs][t];if(!s)return'Még nem játszott ebben a bajnokságban.';
     const gy=s.gy+s.ogy,v=s.ve+s.ov;return`<b>${s.hely}. hely</b> ${s.n} csapatból, ${s.pont} pont${cs!==m.cs?` (${esc(cs)})`:''}<br>${[gy&&gy+' győzelem',s.d&&s.d+' döntetlen',v&&v+' vereség'].filter(Boolean).join(', ')}, gólok ${s.lg}–${s.kg}`};
-  $('fej').innerHTML=`<p class="mit">${esc(b.nev)}<br>${esc([m.cs.replace(/ – 1\. csoport$/,''),m.fordulo.toLowerCase()].filter(Boolean).join(', '))}</p>
-    <div class="par"><div class="cs">${sapka('w')}<h1>${esc(H.r)}</h1><p>${allas(m.h)}</p></div>
-    <div class="mikor"><b${m.halasztva||m.nincs_ido?' class="sz0"':''}>${m.halasztva?'halasztva':m.nincs_ido?esc(napRovid(m.ido)||'?'):esc(m.ido.slice(11))}</b><span>${m.ido?esc(napHosszu(m.ido)):'nincs kitűzött nap'}${m.nincs_ido&&!m.halasztva?'<br>az időpont még nincs meg':''}</span>${m.hely?`<span>${esc(m.hely)}</span>`:''}</div>
-    <div class="cs">${sapka('k')}<h1>${esc(V.r)}</h1><p>${allas(m.v)}</p></div></div>
-    <nav class="ful" aria-label="A felkészülés részei">${Object.entries(RESZEK).map(([k,n])=>`<a href="#meccs-${cid}-${m.id}${k==='javaslatok'?'':'-'+k}"${k===r?' aria-current="page"':''}>${n}</a>`).join('')}</nav>`;
+  fejlec(b.nev,m,{allas,nav:`<nav class="ful" aria-label="A felkészülés részei">${Object.entries(RESZEK).map(([k,n])=>`<a href="#meccs-${cid}-${m.id}${k==='javaslatok'?'':'-'+k}"${k===r?' aria-current="page"':''}>${n}</a>`).join('')}</nav>`});
   document.title=`${H.r} – ${V.r}, felkészülés`;
 
+  if(r==='terv')return;   // a tartalmát a terv.js rajzolja
   if(r==='javaslatok')return javaslatok(b,m,A,T,ID);
   if(r==='jatekosok')return jatekosok(b,m,A,T,ID);
   const keves=T.filter(t=>t.m<5),out=[];
@@ -107,18 +113,22 @@ function rajzolMeccs(b,m,A,r){
   $('m-meccs').innerHTML=out.join('');
 }
 
+// melyik csapatot készíti fel: a böngésző megjegyzi a választott csapatokat
+const sajat=ID=>Math.max(0,ID.findIndex(i=>(szuro.sajat||[]).includes(i)));
+const valaszt=(ID,i)=>{szuro.sajat=[...(szuro.sajat||[]).filter(x=>!ID.includes(x)),ID[i]].slice(-40);ment()};
+
 // ---------------------------------------------------------------- javaslatok
 function javaslatok(b,m,A,T,ID){
-  // melyik csapatot készíti fel: a böngésző megjegyzi a választott csapatokat
-  const s=szuro.sajat||[],k=ID.findIndex(i=>s.includes(i)),mi=k<0?0:k,J=Javaslat.keszit(A,ID[mi],ID[1-mi]);
+  const mi=sajat(ID),J=Javaslat.keszit(A,ID[mi],ID[1-mi]);
   const tetel=j=>`<li><h3>${esc(j.c)}</h3>${j.b.map(x=>`<p>${esc(x)}</p>`).join('')}<p class="proba">${esc(j.p)}</p></li>`;
   const blokk=(c,l,ures)=>`<section><h2>${c}</h2>${l.length?`<ol class="jav">${l.map(tetel).join('')}</ol>`:`<p>${ures}</p>`}</section>`;
   $('m-meccs').innerHTML=`<div class="kit" role="group" aria-label="Melyik csapatot készíted fel?"><span>Melyik csapatot készíted fel?</span><div class="seg">${T.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===mi}">${esc(t.r)}</button>`).join('')}</div></div>`+
     (J.keves.length?`<p class="figy">Csapatjavaslat csak legalább 5 lejátszott meccsből készül. ${J.keves.map(t=>`${esc(t.r)}: ${t.m} meccs`).join(', ')}.</p>`:'')+
     `<div class="ket jk">${blokk('Támadásban',J.tam,'Az ellenfél védekezésében nincs olyan eltérés az átlagtól, amelyre megalapozottan lehetne építeni.')}${blokk('Védekezésben',J.ved,'Az ellenfél támadásában nincs olyan eltérés az átlagtól, amelyre megalapozottan lehetne építeni.')}</div>
     <div class="ket jk">${blokk('Játékosok',J.jat,'Egyik csapatban sincs kiugró játékosjelzés.')}${blokk('A saját csapatotok',J.sajat,'A további mutatóitok nem térnek el jelentősen a bajnoki átlagtól.')}</div>
+    <p class="tovabb"><a href="#meccs-${b.id}-${m.id}-terv">Meccsterv készítése ezekből a javaslatokból</a></p>
     <p class="note">Minden javaslat számokból készül, szabályok alapján. Csapatnál akkor jelenik meg, ha az érték legalább 10%-kal és másfél szórással eltér a bajnoki átlagtól, és az ilyen jelzések az eddigi meccseken be is váltak. A próba a nyolc bajnokság lejátszott meccsein fut, minden meccs előtt csak az addigi adatokból. A számok nem veszik figyelembe az ellenfelek erejét, a hiányzókat és azt, amit csak a medence partjáról lehet látni.</p>`;
-  for(const e of $('m-meccs').querySelectorAll('.kit button'))e.onclick=()=>{const i=+e.dataset.i;szuro.sajat=[...s.filter(x=>!ID.includes(x)),ID[i]].slice(-40);ment();javaslatok(b,m,A,T,ID);$('m-meccs').querySelector('.kit [aria-pressed=true]').focus()};
+  for(const e of $('m-meccs').querySelectorAll('.kit button'))e.onclick=()=>{const i=+e.dataset.i;valaszt(ID,i);javaslatok(b,m,A,T,ID);$('m-meccs').querySelector('.kit [aria-pressed=true]').focus()};
 }
 
 // ---------------------------------------------------------------- játékosok
@@ -177,12 +187,16 @@ $('m-baj').onchange=e=>{szuro.b=e.target.value;ment();rajzolLista()};
 $('m-keres').oninput=e=>{szuro.q=e.target.value;ment();rajzolLista()};
 const ment=()=>{try{localStorage.setItem(KEY,JSON.stringify(szuro))}catch(e){}};
 
-return{
+async function bajnoksag(id){const k=String(id);if(!cache.has(k)){const a=await rpc('edzoi_bajnoksag',{p_id:+id});if(!a)return null;cache.set(k,a)}return cache.get(k)}
+
+return{esc,nf,today,napRovid,napHosszu,rovidBaj,fejlec,sajat,valaszt,bajnoksag,
   init(f){rpc=f},
+  async kiirt(bid,mid){return(await tolt()).find(b=>String(b.id)===String(bid))?.meccsek.some(m=>String(m.id)===String(mid))},
   ures(){lista=null;cache.clear();szuro={b:'',q:'',sajat:[]};par={};try{localStorage.removeItem(KEY)}catch(e){}for(const i of ['m-lista','m-meccs','fej','m-friss'])$(i).textContent='';$('m-keres').value=''},
   async lista(){await tolt();$('m-keres').value=szuro.q;rajzolLista()},
   // false, ha a meccs már nincs a kiírtak között
-  async meccs(bid,mid,r){const b=(await tolt()).find(b=>String(b.id)===bid),m=b?.meccsek.find(m=>String(m.id)===mid);if(!m)return false;
-    if(!cache.has(bid)){const a=await rpc('edzoi_bajnoksag',{p_id:b.id});if(!a)return false;cache.set(bid,a)}
-    rajzolMeccs(b,m,cache.get(bid),RESZEK[r]?r:'javaslatok');return true}};
+  async meccs(bid,mid,r){const h=location.hash,b=(await tolt()).find(b=>String(b.id)===bid),m=b?.meccsek.find(m=>String(m.id)===mid);if(!m)return false;
+    const A=await bajnoksag(b.id);if(!A)return false;
+    const t=r==='terv'?await Terv.meccshez(b,m,A):null;if(location.hash!==h)return true;   // közben máshova lépett
+    rajzolMeccs(b,m,A,Object.hasOwn(RESZEK,r||'')?r:'javaslatok');if(t)Terv.rajzol(t);return true}};
 })();

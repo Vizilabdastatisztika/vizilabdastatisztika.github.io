@@ -1,4 +1,4 @@
--- Edzői felület: hozzáférés-kérelem és jóváhagyás (Supabase / Postgres).
+-- Edzői felület: hozzáférés-kérelem, jóváhagyás, meccsadatok, meccstervek (Supabase / Postgres).
 -- Futtatás: Supabase → SQL Editor → New query → beillesztés → Run. Többször is lefuttatható.
 --
 -- A táblák az `edzoi` sémában vannak, amelyet a webes API nem tesz elérhetővé. A böngésző csak a lenti, `public` sémában lévő
@@ -35,6 +35,30 @@ create table if not exists edzoi.bajnoksagok (
   frissitve timestamptz not null
 );
 
+-- Lejátszott meccsenként a két csapat és a játékosok számai, a terv és a valóság összevetéséhez.
+alter table edzoi.bajnoksagok add column if not exists szamok jsonb not null default '{}';
+
+-- Meccstervek. A készítő írja; olvashatja, akivel megosztotta (jóváhagyott felhasználó), és az admin minden tervet.
+create table if not exists edzoi.tervek (
+  id         uuid primary key default gen_random_uuid(),
+  tulaj      uuid not null references auth.users (id) on delete cascade,
+  meccs      integer not null,
+  meccsadat  jsonb not null,            -- a meccs kiírása a mentéskor: lejátszás után már nincs a következő meccsek között
+  adat       jsonb not null,
+  valtozat   integer not null default 1,
+  letrehozva timestamptz not null default now(),
+  modositva  timestamptz not null default now(),
+  unique (tulaj, meccs)
+);
+
+create table if not exists edzoi.megosztasok (
+  terv  uuid not null references edzoi.tervek (id) on delete cascade,
+  kivel uuid not null references auth.users (id) on delete cascade,
+  mikor timestamptz not null default now(),
+  primary key (terv, kivel)
+);
+create index if not exists megosztasok_kivel on edzoi.megosztasok (kivel);
+
 -- A feltöltéshez használt kulcs lenyomata (legfeljebb egy sor). Ezzel a kulccsal csak a fenti táblát lehet felülírni.
 create table if not exists edzoi.feltolto (
   egy        boolean primary key default true check (egy),
@@ -46,6 +70,8 @@ alter table edzoi.admins      enable row level security;
 alter table edzoi.kerelmek    enable row level security;
 alter table edzoi.bajnoksagok enable row level security;
 alter table edzoi.feltolto    enable row level security;
+alter table edzoi.tervek      enable row level security;
+alter table edzoi.megosztasok enable row level security;
 revoke all on all tables in schema edzoi from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- belső függvények
@@ -68,6 +94,14 @@ language sql stable security definer set search_path = '' as $$
   select edzoi.admin_e()
       or exists (select 1 from edzoi.kerelmek k where k.user_id = edzoi.ki() and k.allapot = 'jovahagyva')
 $$;
+
+-- A belépett, jóváhagyott felhasználó; különben hiba.
+create or replace function edzoi.edzo() returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not edzoi.jovahagyott_e() then raise exception 'nincs_jogosultsag' using errcode = '42501'; end if;
+  return edzoi.ki();
+end $$;
 
 drop function if exists edzoi.level(text, text, text);   -- korábbi változat levélküldője
 
@@ -175,13 +209,103 @@ begin
     raise exception 'ures_adat' using errcode = '22023';
   end if;
   mikor := (p_adat ->> 'frissitve')::timestamptz;
-  insert into edzoi.bajnoksagok as b (id, sorrend, nev, meccsek, adat, frissitve)
-    select (x ->> 'id')::integer, i, x ->> 'nev', x -> 'meccsek', x -> 'adat', mikor
+  insert into edzoi.bajnoksagok as b (id, sorrend, nev, meccsek, adat, szamok, frissitve)
+    select (x ->> 'id')::integer, i, x ->> 'nev', x -> 'meccsek', x -> 'adat', coalesce(x -> 'szamok', '{}'), mikor
     from jsonb_array_elements(p_adat -> 'bajnoksagok') with ordinality e (x, i)
-    on conflict (id) do update set sorrend = excluded.sorrend, nev = excluded.nev, meccsek = excluded.meccsek, adat = excluded.adat, frissitve = excluded.frissitve;
+    on conflict (id) do update set sorrend = excluded.sorrend, nev = excluded.nev, meccsek = excluded.meccsek, adat = excluded.adat,
+      szamok = excluded.szamok, frissitve = excluded.frissitve;
   get diagnostics n = row_count;
   delete from edzoi.bajnoksagok b where not exists (select 1 from jsonb_array_elements(p_adat -> 'bajnoksagok') x where (x ->> 'id')::integer = b.id);
   return n;
+end $$;
+
+-- Egy lejátszott meccs számai; null, ha még nincs lejátszva vagy feldolgozva.
+create or replace function public.edzoi_meccsszam(p_bajnoksag integer, p_meccs integer) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform edzoi.edzo();
+  return (select b.szamok -> p_meccs::text from edzoi.bajnoksagok b where b.id = p_bajnoksag);
+end $$;
+
+-- ---------------------------------------------------------------- meccstervek
+
+-- A saját és a velem megosztott tervek, adminnak minden terv, tartalom nélkül. velem: meg van-e osztva velem.
+create or replace function public.tervek() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo(); adm boolean := edzoi.admin_e();
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'sajat', t.tulaj = uid, 'tulaj', coalesce(k.nev, 'az oldal fejlesztője'), 'klub', case when adm then k.klub end,
+      'velem', exists (select 1 from edzoi.megosztasok m where m.terv = t.id and m.kivel = uid), 'meccs', t.meccsadat, 'modositva', t.modositva,
+      'megosztva', case when adm or t.tulaj = uid then (select count(*) from edzoi.megosztasok m where m.terv = t.id) end) order by t.meccsadat ->> 'ido' desc, t.id)
+    from edzoi.tervek t left join edzoi.kerelmek k on k.user_id = t.tulaj
+    where adm or t.tulaj = uid or exists (select 1 from edzoi.megosztasok m where m.terv = t.id and m.kivel = uid)), '[]');
+end $$;
+
+-- Egy terv: azonosító szerint (saját vagy velem megosztott, adminnak bármelyik), vagy a saját tervem egy meccshez. Null, ha nincs ilyen.
+create or replace function public.terv(p_id uuid, p_meccs integer) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo(); adm boolean := edzoi.admin_e();
+begin
+  return (select jsonb_build_object('id', t.id, 'sajat', t.tulaj = uid, 'tulaj', coalesce(k.nev, 'az oldal fejlesztője'), 'klub', case when adm then k.klub end,
+      'velem', exists (select 1 from edzoi.megosztasok m where m.terv = t.id and m.kivel = uid), 'meccs', t.meccsadat,
+      'adat', t.adat, 'valtozat', t.valtozat, 'modositva', t.modositva,
+      'megosztva', case when adm or t.tulaj = uid then coalesce((
+        select jsonb_agg(jsonb_build_object('id', m.kivel, 'nev', coalesce(mk.nev, 'az oldal fejlesztője'), 'klub', mk.klub) order by m.mikor)
+        from edzoi.megosztasok m left join edzoi.kerelmek mk on mk.user_id = m.kivel where m.terv = t.id), '[]') end)
+    from edzoi.tervek t left join edzoi.kerelmek k on k.user_id = t.tulaj
+    where case when p_id is null then t.tulaj = uid and t.meccs = p_meccs
+      else t.id = p_id and (adm or t.tulaj = uid or exists (select 1 from edzoi.megosztasok m where m.terv = t.id and m.kivel = uid)) end);
+end $$;
+
+-- Mentés. p_valtozat: 0 új tervnél, különben a megnyitott változat; ha közben máshol is mentettek, hibát ad, és semmit nem ír felül.
+create or replace function public.terv_mentes(p_bajnoksag integer, p_meccs integer, p_adat jsonb, p_valtozat integer) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo(); ma jsonb; r record;
+begin
+  if jsonb_typeof(p_adat) is distinct from 'object' or octet_length(p_adat::text) > 60000 then raise exception 'hibas_terv' using errcode = '22023'; end if;
+  select x || jsonb_build_object('b', b.id, 'bn', b.nev) into ma
+    from edzoi.bajnoksagok b, jsonb_array_elements(b.meccsek) x where b.id = p_bajnoksag and (x ->> 'id')::integer = p_meccs;
+  if p_valtozat = 0 then
+    if ma is null then raise exception 'nincs_meccs' using errcode = 'P0002'; end if;
+    if (select count(*) from edzoi.tervek t where t.tulaj = uid) >= 500 then raise exception 'sok_terv' using errcode = '54000'; end if;
+    insert into edzoi.tervek (tulaj, meccs, meccsadat, adat) values (uid, p_meccs, ma, p_adat)
+      on conflict (tulaj, meccs) do nothing returning id, valtozat into r;
+  else
+    update edzoi.tervek t set adat = p_adat, meccsadat = coalesce(ma, t.meccsadat), valtozat = t.valtozat + 1, modositva = now()
+      where t.tulaj = uid and t.meccs = p_meccs and t.valtozat = p_valtozat returning t.id, t.valtozat into r;
+  end if;
+  if r.id is null then raise exception 'kozben_valtozott' using errcode = 'PT409'; end if;
+  return jsonb_build_object('id', r.id, 'valtozat', r.valtozat);
+end $$;
+
+create or replace function public.terv_torles(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo();
+begin
+  delete from edzoi.tervek t where t.id = p_id and t.tulaj = uid;
+  if not found then raise exception 'nincs_terv' using errcode = 'P0002'; end if;
+end $$;
+
+-- Megosztás egy jóváhagyott felhasználóval, e-mail-cím alapján. Nem regisztrált és nem jóváhagyott címre ugyanaz a hiba.
+create or replace function public.terv_megosztas(p_id uuid, p_email text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo(); cel uuid;
+begin
+  if not exists (select 1 from edzoi.tervek t where t.id = p_id and t.tulaj = uid) then raise exception 'nincs_terv' using errcode = 'P0002'; end if;
+  select u.id into cel from auth.users u where lower(u.email) = lower(btrim(p_email))
+    and (exists (select 1 from edzoi.admins a where a.user_id = u.id) or exists (select 1 from edzoi.kerelmek k where k.user_id = u.id and k.allapot = 'jovahagyva'));
+  if cel is null then raise exception 'nincs_ilyen_edzo' using errcode = 'P0002'; end if;
+  if cel = uid then raise exception 'sajat_cim' using errcode = '22023'; end if;
+  insert into edzoi.megosztasok (terv, kivel) values (p_id, cel) on conflict do nothing;
+end $$;
+
+-- Megosztás visszavonása (a készítő), vagy a velem megosztott terv levétele a listámról (a címzett).
+create or replace function public.terv_megosztas_vissza(p_id uuid, p_user uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := edzoi.edzo();
+begin
+  delete from edzoi.megosztasok m where m.terv = p_id and m.kivel = coalesce(p_user, uid)
+    and (m.kivel = uid or exists (select 1 from edzoi.tervek t where t.id = p_id and t.tulaj = uid));
 end $$;
 
 -- A saját fiók és minden hozzá tartozó adat törlése.
@@ -195,10 +319,12 @@ end $$;
 
 revoke all on function public.sajat_allapot(), public.kerelem_bekuldes(text, text, text, boolean), public.admin_kerelmek(),
   public.admin_dontes(uuid, text), public.admin_uj_jelszo(uuid), public.fiok_torles(),
-  public.edzoi_meccsek(), public.edzoi_bajnoksag(integer) from public, anon;
+  public.edzoi_meccsek(), public.edzoi_bajnoksag(integer), public.edzoi_meccsszam(integer, integer), public.tervek(), public.terv(uuid, integer),
+  public.terv_mentes(integer, integer, jsonb, integer), public.terv_torles(uuid), public.terv_megosztas(uuid, text), public.terv_megosztas_vissza(uuid, uuid) from public, anon;
 grant execute on function public.sajat_allapot(), public.kerelem_bekuldes(text, text, text, boolean), public.admin_kerelmek(),
   public.admin_dontes(uuid, text), public.admin_uj_jelszo(uuid), public.fiok_torles(),
-  public.edzoi_meccsek(), public.edzoi_bajnoksag(integer) to authenticated;
+  public.edzoi_meccsek(), public.edzoi_bajnoksag(integer), public.edzoi_meccsszam(integer, integer), public.tervek(), public.terv(uuid, integer),
+  public.terv_mentes(integer, integer, jsonb, integer), public.terv_torles(uuid), public.terv_megosztas(uuid, text), public.terv_megosztas_vissza(uuid, uuid) to authenticated;
 
 revoke all on function public.edzoi_feltoltes(text, jsonb) from public, authenticated;
 grant execute on function public.edzoi_feltoltes(text, jsonb) to anon;

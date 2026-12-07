@@ -1,15 +1,17 @@
 // Edzői felület: regisztráció, jelszavas belépés, hozzáférés-kérelem, admin elbírálás.
 // A jogosultságot az adatbázis ellenőrzi (schema.sql); ez a fájl csak megjeleníti, amit a kiszolgáló visszaad.
 (async()=>{
-const $=id=>document.getElementById(id),CIM=document.title;
-const VIEWS=['tolt','nincs','hiba','belepes','regisztracio','kerelem','fuggoben','elutasitva','visszavonva','meccsek','meccs','admin','fiok'];
-const show=(...v)=>{for(const x of VIEWS)$('v-'+x).hidden=!v.includes(x);const m=v.includes('meccs');$('fej').hidden=!m;$('cim').hidden=m;if(!m)document.title=CIM};
+const $=id=>document.getElementById(id),CIM=document.title;let allapot=null;
+const VIEWS=['tolt','nincs','hiba','belepes','regisztracio','kerelem','fuggoben','elutasitva','visszavonva','meccsek','meccs','tervek','admin','fiok'];
+const show=(...v)=>{for(const x of VIEWS)$('v-'+x).hidden=!v.includes(x);const m=v.includes('meccs');$('fej').hidden=!m;$('cim').hidden=m;$('ful').hidden=m||!allapot;if(!m)document.title=CIM};
 const say=(t,err)=>{const m=$('msg');m.hidden=!t;m.textContent=t||'';m.className=err?'err':''};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const NAMES={fuggoben:'Függőben',jovahagyva:'Jóváhagyva',elutasitva:'Elutasítva',visszavonva:'Visszavonva'};
 const ERR={invalid_credentials:'Hibás e-mail-cím vagy jelszó.',user_already_exists:'Ezzel a címmel már van fiók. Lépj be, vagy kérj új jelszót.',weak_password:'Ez a jelszó túl gyenge. Adj meg hosszabbat.',regi_hibas:'A jelenlegi jelszó hibás.',same_password:'Az új jelszó megegyezik a régivel.',over_request_rate_limit:'Túl sok próbálkozás. Várj pár percet, és próbáld újra.',
   email_address_invalid:'Ez az e-mail-cím nem használható.',signup_disabled:'A regisztráció most nem elérhető.',regisztracio_zarva:'A regisztráció most nem elérhető.',
-  mar_van_kerelem:'Már van beküldött kérelmed.',nincs_jogosultsag:'Ehhez nincs jogosultságod.',nincs_belepve:'Lejárt a belépésed. Lépj be újra.',nincs_elfogadva:'A kérelemhez el kell fogadnod a tájékoztatót.'};
+  mar_van_kerelem:'Már van beküldött kérelmed.',nincs_jogosultsag:'Ehhez nincs jogosultságod.',nincs_belepve:'Lejárt a belépésed. Lépj be újra.',nincs_elfogadva:'A kérelemhez el kell fogadnod a tájékoztatót.',
+  nincs_ilyen_edzo:'Ezzel a címmel nincs jóváhagyott edző. Csak olyannal oszthatod meg, aki már regisztrált, és megkapta a hozzáférést.',sajat_cim:'Ez a saját címed.',nincs_terv:'Ez a terv már nem létezik.',
+  nincs_meccs:'Ez a meccs már nincs a kiírtak között, ezért új terv nem menthető hozzá.',hibas_terv:'A terv túl hosszú, rövidíts rajta.',sok_terv:'Elérted az 500 tervet. Törölj régieket, hogy újat menthess.'};
 const why=e=>ERR[e?.code]||ERR[e?.message]||(e?.code==='23514'?'Valamelyik mező túl rövid vagy túl hosszú.':'Nem sikerült. Ellenőrizd az internetkapcsolatot, és próbáld újra.');
 
 let cfg={};try{cfg=await(await fetch('config.json',{cache:'no-cache'})).json()}catch(e){}
@@ -19,26 +21,32 @@ const rpc=async(f,a)=>{const{data,error}=await sb.rpc(f,a);if(error)throw error;
 // gombot tilt, amíg a művelet fut, és kiírja a hibát
 const busy=async(root,job)=>{const b=[...root.querySelectorAll('button')];b.forEach(x=>x.disabled=true);say('');try{await job()}catch(e){say(why(e),true)}finally{b.forEach(x=>x.disabled=false)}};
 
-let filter='fuggoben',allapot=null;Meccsek.init(rpc);$('kapcsolat').textContent=cfg.kapcsolat||'';
+let filter='fuggoben';Meccsek.init(rpc);Terv.init({rpc,say,why,busy,lejart:()=>refresh()});$('kapcsolat').textContent=cfg.kapcsolat||'';
 async function refresh(){
   const{data:{session}}=await sb.auth.getSession();
   allapot=null;$('ful').hidden=true;$('who').hidden=!session;$('mail').textContent=session?.user.email||'';
   if(!session){show('belepes');return}
   let s;try{s=await rpc('sajat_allapot')}catch(e){show('hiba');return}
   if(!s.ervenyes){await sb.auth.signOut({scope:'local'});$('who').hidden=true;show('belepes');say('Lejárt a belépésed. Lépj be újra.',true);return}
-  if(s.admin||s.allapot==='jovahagyva'){allapot=s;$('ful').hidden=!s.admin;if(s.admin)rpc('admin_kerelmek').then(jelez,()=>{});await nezet();return}
+  if(s.admin||s.allapot==='jovahagyva'){allapot=s;$('ful').hidden=false;$('ful').lastElementChild.hidden=!s.admin;if(s.admin)rpc('admin_kerelmek').then(jelez,()=>{});await nezet();return}
   show(s.allapot||'kerelem','fiok');
 }
 
-// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>[-csapatok|-jatekosok], kerelmek (csak admin)
+// nézetek a cím # utáni része szerint: meccsek, meccs-<bajnokság>-<meccs>[-csapatok|-jatekosok|-terv], tervek, terv-<azonosító>, kerelmek (csak admin)
 async function nezet(){
-  if(!allapot)return;
-  const h=location.hash.slice(1),[v,b,m,r]=h.split('-'),adm=allapot.admin&&v==='kerelmek';
-  for(const a of $('ful').children)(a.hash==='#kerelmek')===adm?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
+  Terv.elhagy();if(!allapot)return;
+  const h=location.hash.slice(1),[v,b,m,r]=h.split('-'),adm=allapot.admin&&v==='kerelmek',ful=adm?'#kerelmek':/^terv/.test(v)?'#tervek':'#meccsek',itt=()=>location.hash.slice(1)===h;
+  for(const a of $('ful').children)a.hash===ful?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
   if(adm){show('admin','fiok');await list();return}
+  $('vissza').href=ful;$('vissza').textContent=v==='terv'?'Minden terv':'Minden meccs';
+  const meccsre=uj=>{show('meccs');if(uj)scrollTo(0,0)};
   try{
-    if(v==='meccs'){const uj=$('v-meccs').hidden;if(await Meccsek.meccs(b,m,r)){if(location.hash.slice(1)===h){show('meccs');if(uj)scrollTo(0,0)}return}say('Ez a meccs már nincs a kiírtak között.')}
-    await Meccsek.lista();if(location.hash.slice(1)===h)show('meccsek','fiok');
+    const uj=$('v-meccs').hidden;
+    if(v==='terv'){if(await Terv.nyit(h.slice(5))){if(itt())meccsre(uj);return}if(!itt())return;say('Ez a terv nem érhető el: törölték, vagy már nincs megosztva veled.')}
+    if(v==='terv'||v==='tervek'){await Terv.lista();if(itt())show('tervek','fiok');return}
+    if(v==='meccs'){if(await Meccsek.meccs(b,m,r)){if(itt())meccsre(uj);return}if(!itt())return;
+      const t=r==='terv'&&await Terv.keres(m);if(!itt())return;if(t){location.replace('#terv-'+t);return}say('Ez a meccs már nincs a kiírtak között.')}
+    await Meccsek.lista();if(itt())show('meccsek','fiok');
   }catch(e){if(e?.message==='nincs_jogosultsag'){allapot=null;await refresh()}else show('hiba')}
 }
 
@@ -79,8 +87,8 @@ $('uj').onclick=()=>{say('');show('regisztracio');$('r-email').focus()};
 $('van').onclick=()=>{say('');show('belepes');$('email').focus()};
 $('f-kerelem').onsubmit=e=>{e.preventDefault();busy(e.target,async()=>{
   await rpc('kerelem_bekuldes',{p_nev:$('nev').value,p_klub:$('klub').value,p_indok:$('indok').value,p_elfogadva:$('ok').checked});await refresh()})};
-const ki=async()=>{await sb.auth.signOut({scope:'local'});Meccsek.ures();history.replaceState(null,'',location.pathname);await refresh()};
-$('out').onclick=()=>{say('');ki()};
+const ki=async()=>{await sb.auth.signOut({scope:'local'});Meccsek.ures();Terv.ures();history.replaceState(null,'',location.pathname);await refresh()};
+$('out').onclick=async()=>{say('');if(await Terv.mindMent()||confirm('A terved utolsó módosításai nincsenek elmentve. Így is kilépsz?'))ki()};
 addEventListener('hashchange',()=>{say('');nezet()});
 $('ujra').onclick=()=>{show('tolt');refresh()};
 $('torol').onclick=()=>{if(confirm('Biztosan törlöd a fiókodat? Ezt nem lehet visszavonni.'))busy($('v-fiok'),async()=>{await rpc('fiok_torles');$('d-torles').open=false;await ki();say('A fiókodat töröltük.')})};

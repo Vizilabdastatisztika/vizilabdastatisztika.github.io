@@ -127,3 +127,5 @@ A 2026. 12. 07-i állapot (583 meccs) néhány eredménye:
 A negyedenkénti erősség sem bizonyult tartósnak: a csapatok saját átlagától való eltérés a páros és a páratlan meccseken gyakorlatilag független (r = 0,05), ezért nem készül belőle javaslat.
 
 Korlátok: a bajnoki átlaghoz mért eltérés részben a csapat általános erejét mutatja, nem csak a stílusát; az ellenfelek erejével nem korrigálunk; a hiányzókat a rendszer nem ismeri. A próba azt igazolja, hogy a jelzett eltérés megmarad, azt nem, hogy a tanács követése megnyeri a meccset.
+
+**Terv és valóság:** a meccstervbe átvett javaslat elmenti a csapat akkori átlagát és a bajnoki átlagot. A meccs után ugyanaz a mutató jelenik meg a meccs eseményeiből, az ötösdobás-párbaj nélkül. A program nem ítéli meg, hogy a terv sikerült-e: egy meccs értéke nagyon szór, ezért ezt az edző jelöli.

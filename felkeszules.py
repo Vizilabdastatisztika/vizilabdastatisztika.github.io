@@ -129,7 +129,7 @@ def mutatok(csapatok):
     for cs, nev, szl, nevezo, jo, sugo in MUTATOK:
         v = {i: ertek(t, szl, nevezo) for i, t in csapatok.items()}
         b = sum(x[2] for x in v.values())
-        ki.append({"cs": cs, "n": nev, "pc": bool(nevezo), "jo": jo, "s": sugo,
+        ki.append({"cs": cs, "n": nev, "k": [szl, nevezo], "pc": bool(nevezo), "jo": jo, "s": sugo,
                    "atlag": round(sum(x[1] for x in v.values()) / b * (100 if nevezo else 1), 3) if b else None,
                    "t": {str(i): [round(x[0], 3), x[1], x[2], 1 + sum(1 for y in v.values() if y[0] is not None and (y[0] - x[0]) * jo > 1e-9)]
                          for i, x in v.items() if x[0] is not None}})
@@ -289,7 +289,7 @@ def csomag(comp, games, league, ma=None):
     ma = ma or datetime.now().strftime("%Y-%m-%d")
     nevek = {t["id"]: t["name"] for g in games for t in (g["home"], g["away"])}
     cs = {t: ures() for t in nevek}
-    jatszott, nyers, jat = [], [], defaultdict(list)
+    jatszott, nyers, szamok, jat = [], [], {}, defaultdict(list)
     for g, d, stat, *_ in sorted(league, key=lambda b: (b[0]["start"] or "", b[0]["id"])):
         h, v = g["home"]["id"], g["away"]["id"]
         c = szamol(d["events"])
@@ -298,6 +298,10 @@ def csomag(comp, games, league, ma=None):
         if c[h]["l"] + c[v]["l"]:  # eseménylista nélküli (például játék nélkül eldöntött) meccs csak a tabellába számít
             js = jatekos_szamok(d, stat)
             nyers.append((h, v, c, js))
+            # a terv és a valóság összevetéséhez: csapatonként a meccs számai és a játékosoké
+            szamok[g["id"]] = {"hg": g["home_score"], "vg": g["away_score"], "ot": jatszott[-1]["ot"],
+                               "cs": {t: c[t] for t in (h, v)},
+                               "j": {i: {k: s[k] for k in ("g", "l", "k", "ki", "v", "b") if s[k]} for t in (h, v) for i, (_, _, s) in js.get(t, {}).items()}}
             for t, e in ((h, v), (v, h)):
                 hozzaad(cs[t], c[t], c[e])
                 if js.get(t):
@@ -309,7 +313,7 @@ def csomag(comp, games, league, ma=None):
            for g in games if g["status"] == "scheduled" and (not g["local"] or g["local"][:10] >= ma)]
     kov.sort(key=lambda m: (m["ido"][:10] or "9", m["nincs_ido"], m["ido"], m["id"]))
     tipus = {k: n for k, n in TIPUSOK.items() if liga["o"]["g" + k]}
-    return {"id": comp["id"], "nev": comp["name"].strip(" ,"), "meccsek": kov, "nyers": nyers, "adat": {
+    return {"id": comp["id"], "nev": comp["name"].strip(" ,"), "meccsek": kov, "nyers": nyers, "szamok": szamok, "adat": {"jeldef": JELZESEK,
         "csapatok": {str(t): {"nev": nevek[t].strip(), "r": rovid(nevek[t]), "m": x["m"], "o": x["o"], "p": x["p"],
                               "jel": {k: j for k in JELZESEK if (j := jelzes(x, liga, k))},
                               "jatekosok": jatekosjelzesek(jatekosok(jat[t]), x["o"]["g"])} for t, x in cs.items()},
