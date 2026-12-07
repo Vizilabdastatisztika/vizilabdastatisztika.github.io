@@ -467,16 +467,17 @@ const MET=[
   {t:'Lövés',n:'sh',good:1},
   {t:'Lövéshatékonyság',n:'g',d:['sh'],good:1,sub:'Gól az összes lövésből, büntetővel együtt.',min:10,u:'lövés'},
   {t:'Gólpassz',n:'a',good:1},
-  {t:'Kiharcolt kiállítás',n:'ed',good:1},
+  {t:'Emberelőny',n:'mu',team:1,good:1,sub:'Az ellenfél kiállításai, a büntetőt érő hibák nélkül.'},
+  {t:'Kiharcolt kiállítás',n:'ed',good:1,sub:'Ahol a helyszínen rögzítették, ki harcolta ki. Ez nem minden kiállításnál történik meg, ezért kevesebb lehet az emberelőnyök számánál.'},
   {t:'Emberelőnyös gól',n:'xg',good:1},
-  {t:'Emberelőny-kihasználás',n:'xg',d:['ed'],good:1,sub:'Emberelőnyös gól a kiharcolt kiállításokból. Játékosoknál a saját emberelőnyös lövéseikből.',pd:['xs'],min:3,u:'lövés emberelőnyben'},
+  {t:'Emberelőny-kihasználás',n:'xg',d:['mu'],good:1,sub:'Emberelőnyös gól az emberelőnyökből (az ellenfél kiállításaiból). Játékosoknál a saját emberelőnyös lövéseikből.',pd:['xs'],min:3,u:'lövés emberelőnyben'},
   {t:'Kiharcolt büntető',n:'pd',good:1},
   {t:'Sarokdobás',n:'corners_won',team:1,good:1},
   {g:'Védekezés',t:'Védés',n:'sv',good:1},
   {t:'Védési arány',n:'sv',d:['sv','gc'],good:1,sub:'Védés a kaput eltaláló lövésekből.',min:10,u:'kapura tartó lövés',nq:1},
   {t:'Labdaszerzés',n:'st',good:1},
   {t:'Blokk',n:'b',good:1},
-  {t:'Kiállítás',n:'ex',good:-1,sub:'A csapat játékosai ellen ítélt kiállítások.'},
+  {t:'Kiállítás',n:'ex',good:-1,sub:'A csapat játékosai ellen ítélt kiállítások, a büntetőt érő hibákkal együtt.'},
   {g:'Játék',t:'Támadóhiba',n:'of',good:-1},
   {t:'Megnyert ráúszás',n:'sp',good:1},
   {t:'Labdabirtoklás',n:'possessions',team:1,good:0,sub:'Hányszor került a csapathoz a labda.'},
@@ -765,7 +766,7 @@ function boot(ti){
 
     // a két csapat számai; kiválasztva negyedenként és játékosonként
     const per=[...new Set(E.map(e=>e[1]).filter(q=>q>=1&&q<=5))].sort((a,b)=>a-b);
-    const cnt=(s,k)=>per.map(q=>E.filter(e=>e[1]===q&&(k==='sv'?e[3]===1-s&&SAVES.has(e[5]):e[3]===s&&QF[k](e[5]))).length);
+    const cnt=(s,k)=>per.map(q=>E.filter(e=>e[1]===q&&(k==='sv'?e[3]===1-s&&SAVES.has(e[5]):k==='mu'?q<5&&e[3]===1-s&&e[5]!=='PF'&&EXC.has(e[5]):e[3]===s&&QF[k](e[5]))).length);
     const qv=(s,m)=>{if(m.n==='pts')return per.map(q=>Math.round(10*sum(E.filter(e=>e[1]===q),e=>{const c=L.codes[e[5]];return c?(e[3]===s&&e[4]?c[1]:0)+(e[3]===1-s?c[2]:0):0}))/10);
       const n=cnt(s,m.n);if(!m.d)return n;const d=cnt(s,m.d[0]);return n.map((x,i)=>d[i]?100*x/d[i]:null)};
     $('#mmList').innerHTML=`<div class="mhead" style="grid-template-columns:1fr 1fr"><span><i class="sw" style="background:var(--own);margin-right:6px"></i>${esc(TEAM)}</span><span class="r">${esc(opp)}<i class="sw" style="background:var(--opp);margin-left:6px"></i></span></div>`+MET.map((m,i)=>{const a=valOf(t.o,m),b=valOf(t.p,m),mx=m.d?100:Math.max(Math.abs(z(a)),Math.abs(z(b)),1),W=v=>Math.max(0,z(v)/mx*100);

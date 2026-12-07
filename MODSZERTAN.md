@@ -89,6 +89,9 @@ Blokk (BR), megnyert sprint / „labdaelhozás” (CS), sarokdobás (CT), labdab
 | Lövés / gól időkérés után (és ezek emberelőnyös változata) | Az időkérés utáni első érdemi esemény a kérő csapat lövése. Kapuscsere, gólpassz, sarokdobás, negyedvége és a saját labdabirtoklás nem szakítja meg; minden más (pl. labdavesztés, kiállítás) igen. |
 | Kipontozódás | Legalább 3 személyi hiba a meccsen (EF+EC+PF+EN+SR+ES) |
 
+### Emberelőny-kihasználás (saját mutató, nem az IVR-é)
+Csapatnál: emberelőnyös gól / az ellenfél kiállításai (EF, EC, EN, ES, SR; büntetős hiba és ötösdobás-párbaj nélkül). 2026. 12. 07. előtt a nyilvános kimutatás a „kiállítás róla” (ER) eseményekkel osztott. Azt nem minden kiállításnál rögzítik: az OB I-ben kb. 2%, az országos utánpótlásban 8–16%, néhány kis bajnokságban a kiállítások fele hiányzik, ezért a kihasználás túl magasnak látszott. A nyilvános oldal és az edzői felület most ugyanúgy számol. Játékosnál a nevező a saját emberelőnyös lövései. A játékosok pontja nem változott.
+
 ### Csapatszintű események (nincs hozzájuk játékos)
 Időkérés (TO), kiharcolt sarokdobás (CT), labdabirtoklás-váltás (PS), sárga lap a kispadnak (YC), kapuscsere (GK). Ezek a csapatstatisztikában szerepelnek. A negyedenkénti eredményt a gólesemények negyedéből számoljuk.
 

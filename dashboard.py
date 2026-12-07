@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from felkeszules import KIALLITAS
 from rules import EVENTS, HU, PLAYER_FIELDS, PT_BUCKET, PT_BUCKET_GK, TEAM_FIELDS
 
 TEMPLATE = Path(__file__).resolve().parent / "dashboard_template.html"
@@ -78,11 +79,13 @@ def build_league(outdir: Path, comp_id: int, comp_name: str, default_team_id, tn
         h, a = g["home"]["id"], g["away"]["id"]
         periods = sorted({p for q in quarters.values() for p in q} | {1, 2, 3, 4})
         plen = max(((e["sec"] or 0) for e in d["events"] if (e["period"] or 0) <= 4), default=0) or 480
+        # emberelőny: az ellenfél kiállításai, az ötösdobás-párbaj nélkül; ugyanaz a szabály, mint az edzői felületen
+        kiall = Counter(e["team_id"] for e in d["events"] if e["code"] in KIALLITAS and (e["period"] or 0) <= 4)
         games.append({
             "id": g["id"], "date": (g["start"] or "")[:10], "h": ti[h], "a": ti[a], "gr": groups.index(gkey(g)),
             "hs": g["home_score"], "as": g["away_score"], "hp": g.get("home_points"), "ap": g.get("away_points"),
             "q": [[quarters[h][p], quarters[a][p]] for p in periods], "plen": plen, "pdf": g["report_pdf"],
-            "tev": [{k: tev[h][k] for k in TEAM_FIELDS}, {k: tev[a][k] for k in TEAM_FIELDS}],
+            "tev": [{**{k: tev[t][k] for k in TEAM_FIELDS}, "mu": kiall[o]} for t, o in ((h, a), (a, h))],
         })
         parts = point_parts(d)
         for p in d["players"]:
