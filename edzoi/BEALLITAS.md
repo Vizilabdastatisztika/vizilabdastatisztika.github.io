@@ -51,7 +51,7 @@ Kulcscsere: ugyanez újra; a régi kulcs azonnal megszűnik. Ha nincs beállítv
 
 ## 6. Tervkészítés Claude-dal
 
-A „Terv készítése” gomb mögött a `supabase/functions/meccsterv/index.ts` fut a Supabase-ben. Az API-kulcsot csak ez a függvény látja, a böngésző nem.
+A „Terv készítése” gomb és a tervről folyó beszélgetés mögött a `supabase/functions/meccsterv/index.ts` fut a Supabase-ben. Az API-kulcsot csak ez a függvény látja, a böngésző nem.
 
 1. **Kulcs:** platform.claude.com → regisztráció → **Billing**: egyenleg feltöltése, az automatikus utántöltés (auto-reload) **kikapcsolva**. Így legfeljebb a feltöltött összeg fogyhat el. Utána **API Keys → Create Key**. A kulcs csak egyszer látszik.
 2. **Adatbázis:** SQL Editor → a `schema.sql` teljes tartalma → **Run**.
@@ -60,9 +60,9 @@ A „Terv készítése” gomb mögött a `supabase/functions/meccsterv/index.ts
 5. A függvény beállításainál (Details vagy Settings) a **Verify JWT** legyen **kikapcsolva**. A belépést és a jóváhagyást az adatbázis ellenőrzi, még mielőtt a függvény Claude-hoz fordulna.
 6. `config.json`: `"claude": true`. Kikapcsolás: `false`; ekkor a tervet az edző maga írja, a többi változatlan.
 
-**Keret:** edzőnként 10 terv 24 óra alatt, összesen 30 terv 24 óra és 200 terv 30 nap alatt (`ai_indit` a `schema.sql`-ben). Egy terv becsült ára 0,1–0,3 dollár; a tényleges költség a platform.claude.com oldalon látszik. Ha egy terv nem készül el, az ok a **Edge Functions → meccsterv → Logs** alatt van.
+**Keret:** edzőnként 10 terv 24 óra alatt, összesen 30 terv 24 óra és 200 terv 30 nap alatt (`ai_indit` a `schema.sql`-ben). A beszélgetésben edzőnként 40 üzenet 24 óra alatt, összesen 120 üzenet 24 óra és 600 üzenet 30 nap alatt (`chat_indit`). Egy terv becsült ára 0,1–0,3 dollár, egy üzeneté 0,02–0,15 dollár: az első a drágább, az öt percen belül küldött következők olcsóbbak; a tényleges költség a platform.claude.com oldalon látszik. Ha egy terv nem készül el, az ok a **Edge Functions → meccsterv → Logs** alatt van.
 
-Az `index.ts` módosítása a push-sal nem kerül ki: a 4. lépés szerint újra be kell illeszteni.
+Az `index.ts` módosítása a push-sal nem kerül ki: a 4. lépés szerint újra be kell illeszteni. Ha a `schema.sql` is változott, előbb azt kell lefuttatni, utána jön az `index.ts`, végül a push.
 
 ## Használat
 

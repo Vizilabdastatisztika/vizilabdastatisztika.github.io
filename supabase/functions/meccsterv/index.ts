@@ -1,13 +1,14 @@
-// Meccsterv Claude-dal (Supabase Edge Function). Beállítás: edzoi/BEALLITAS.md.
+// Meccsterv és a tervről folyó beszélgetés Claude-dal (Supabase Edge Function). Beállítás: edzoi/BEALLITAS.md.
 //
-// A böngésző a belépett edző azonosítójával hívja. Hogy jogosult-e rá és van-e még kerete, azt az adatbázis dönti el (ai_indit, schema.sql),
+// A böngésző a belépett edző azonosítójával hívja. Hogy jogosult-e rá és van-e még kerete, azt az adatbázis dönti el (ai_indit, chat_indit, schema.sql),
 // és az adja a két csapat számait is. Claude név nélkül kapja a játékosokat (M7: a mi 7-esünk, E11: az ellenfél 11-ese), a neveket a böngésző teszi vissza.
+// A beszélgetésben az edző által írt neveket a böngésző küldés előtt azonosítóra cseréli ({#37828|Rocskát|t}), itt ebből jel lesz ({E11}-t), és a válasz is azonosítóval megy vissza.
 // A számokat itt, a program írja a tervhez: Claude csak hivatkozik rájuk. Ami számot mégis a szövegbe ír, az csak akkor marad, ha a hivatkozott tényekben szerepel.
 import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 
-const VALTOZAT = 6; // minden módosításnál eggyel több: a függvény címét megnyitva látszik, melyik változat fut a Supabase-ben
+const VALTOZAT = 7; // minden módosításnál eggyel több: a függvény címét megnyitva látszik, melyik változat fut a Supabase-ben
 const MODELL = "claude-opus-5-5";
-const IDO = 140_000; // az ingyenes Supabase-csomagban egy futás legfeljebb 150 másodperc
+const IDO = 140_000, IDO_CHAT = 100_000; // az ingyenes Supabase-csomagban egy futás legfeljebb 150 másodperc
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 
 // ---------------------------------------------------------------- tények
@@ -37,7 +38,7 @@ export function posztja(j: any, A: any, be: any): string {
 
 // deno-lint-ignore no-explicit-any
 export function osszeallit(A: any, mi: number, ok: number, be: any, csoport = "") {
-  const tenyek: Record<string, Teny> = {}, jatekos: Record<string, number> = {}, sorok: string[] = [];
+  const tenyek: Record<string, Teny> = {}, jatekos: Record<string, number> = {}, jelek: Record<string, number> = {}, sorok: string[] = [];
   const hianyzok = new Set<number>((be?.ki || []).map(Number));
   const uj = (id: string, s: string, m?: unknown) => { tenyek[id] = { s, ...(m ? { m } : {}) }; sorok.push(`- ${id}: ${s}`); };
   const n = Object.values(A.mutatok[0]?.t || {}).length;
@@ -75,6 +76,7 @@ export function osszeallit(A: any, mi: number, ok: number, be: any, csoport = ""
       let az = jel + sapka;
       for (let i = 0; volt.has(az); i++) az = jel + sapka + "bcdefghijk"[i];
       volt.add(az);
+      jelek[az] = j.id; // a hiányzóké is: a beszélgetésben róluk is szó lehet
       const poszt = posztja(j, A, be);
       if (hiany.has(j.id)) { hianyzik.push(`${az} (${poszt})`); continue; }
       jatekos[az] = j.id;
@@ -121,13 +123,12 @@ export function osszeallit(A: any, mi: number, ok: number, be: any, csoport = ""
     ? "Utánpótlás-bajnokság. Itt a bekk és a center felcserélhető: a bekk is játszhat centert és a center is foghat centert, nálunk és az ellenfélnél is."
     : "Felnőtt bajnokság, a posztok kötöttebbek.";
   const liga = A.liga.o, atl = [..."AXCP"].filter((k) => liga["l" + k]).map((k) => `${HELYZET[k]} ${pc((liga["g" + k] || 0) / liga["l" + k])}`).join(", ");
-  return { tenyek, jatekos, szoveg: `${kor}\nA bajnokság átlagos lövéshatékonysága: ${atl}.\n${sorok.join("\n")}` };
+  return { tenyek, jatekos, jelek, szoveg: `${kor}\nA bajnokság átlagos lövéshatékonysága: ${atl}.\n${sorok.join("\n")}` };
 }
 
 // ---------------------------------------------------------------- utasítás
-export const UTASITAS = `Tapasztalt vízilabdaedző vagy, és egy edzőtársadnak írsz meccstervet a következő meccsére. Ő a „mi” csapatunk edzője. A tervet kinyomtatva viszi a medencéhez, és a csapatával is ezt beszéli meg, ezért minden pontnak olyan teendőnek kell lennie, amit a játékosok holnap el tudnak játszani: ki, mit csinál, ki ellen.
-
-# Az adatok
+// Az adatok leírása a tervhez és a beszélgetéshez is ugyanaz.
+const ADATOK = `# Az adatok
 A két csapat és a játékosok idei számait kapod, minden tényt azonosítóval (például E.t13 vagy M8.A). M a mi csapatunk, E az ellenfél, a szám a sapkaszám.
 
 A posztok a szabványos elnevezések, mindig ezeket használd:
@@ -149,7 +150,11 @@ A kifejezések jelentése:
 - személyi hiba: kiállítás vagy okozott büntető;
 - kiállítás a centernél: a center centerben harcolja ki, a bekk a center fogásakor kapja. A centerről ne írd, hogy „a center fogásakor harcol ki” valamit;
 - büntetővédés: a kapusok a kapura tartó büntetőknek átlagosan csak 13–19%-át védik, ezért az ilyen arány nem gyengeség.
+`;
 
+export const UTASITAS = `Tapasztalt vízilabdaedző vagy, és egy edzőtársadnak írsz meccstervet a következő meccsére. Ő a „mi” csapatunk edzője. A tervet kinyomtatva viszi a medencéhez, és a csapatával is ezt beszéli meg, ezért minden pontnak olyan teendőnek kell lennie, amit a játékosok holnap el tudnak játszani: ki, mit csinál, ki ellen.
+
+${ADATOK}
 # Hogyan építsd fel a tervet
 Keresd meg azt a néhány dolgot, ami ezt a meccset eldöntheti, és abból indulj ki:
 - Hol találkozik a mi erősségünk az ő gyengéjükkel? Melyik centerünk támadja melyik bekkjüket, és mi történik, ha a bekkjük két személyi hibánál jár? A harmadik személyi hibával (kiállítás vagy okozott büntető) a játékos végleg kiszáll.
@@ -170,11 +175,19 @@ Mielőtt leírsz egy pontot, ellenőrizd:
 - Ha egy játékosnak két feladatot adsz (például center és beugró bekk, vagy center és kinti lövő), mondd ki, ki veszi át közben a másikat: ha a centerünk kijön lőni, ki megy be centerbe.
 
 Óvatosan a kis számokkal: ahol „kevés adat” áll, arra ne építs teendőt. A „tartós eltérés” jelzésű csapatszám az eddigi meccsek alapján a következő meccsen is várható, a többi csapatonkénti gólátlag inkább csak háttér.
-Csak azt állítsd, ami a tényekből következik. A játékos oldaláról csak annyit tudsz, amennyit a posztja mond. Nem tudod, ki balkezes, milyen gyors vagy magas, milyen figurákat játszik a csapat és ki sérült, ezért ilyet ne írj. A kapus helyezkedéséről sincs adat, arra se adj tanácsot.
+Csak azt állítsd, ami a tényekből következik. A játékos oldaláról csak annyit tudsz, amennyit a posztja mond. Nem tudod, ki balkezes, milyen gyors vagy magas, milyen figurákat játszik a csapat és ki sérült, ezért ilyet ne írj. A kapus helyezkedéséről sincs adat, arra se adj tanácsot. Kivétel, amit az edző a beszélgetésben maga mondott: arra építhetsz.
+
+# Ha előtte beszélgettél az edzővel
+Ilyenkor az adatok után az előző tervet, a beszélgetést és az edző döntéseit is megkapod.
+- Az edző döntései (D1, D2 és így tovább) mindig érvényesek, a számoknál is erősebbek. Mindegyik jelenjen meg a tervben, és semmi ne mondjon ellent nekik. Amelyik pont döntésre épül, annál a tenyek mezőben a döntés azonosítóját is add meg, a többi ténnyel együtt.
+- Amit a beszélgetésben te javasoltál, de az edző nem fogadott el, az nem döntés.
+- Az előző tervből tartsd meg, ami a döntések után is jó, és csak azt írd át, amit a beszélgetés vagy egy új összefüggés indokol.
+- Ami mellett az áll, hogy az edző írta, az változatlanul benne marad a tervben. Ne ismételd meg, és ne mondj neki ellent.
+- A tervben ne hivatkozz a beszélgetésre („ahogy megbeszéltük”).
 
 # A válasz mezői
 - lenyeg: két-három mondat arról, min múlik a meccs és mi a fő gondolat.
-- tamadas, vedekezes, emberelony, emberhatrany: részenként két-négy pont, a legfontosabb elöl. A büntetőlövők a támadáshoz tartoznak. Inkább kevesebb, de erős pont legyen, és a négy részben ugyanaz a gondolat csak egyszer szerepeljen.
+- tamadas, vedekezes, emberelony, emberhatrany: részenként két-négy pont, a legfontosabb elöl. Az emberelony és az emberhatrany csak arról szóljon, mit csináljon a csapat a létszámkülönbség alatt. A büntetőlövők a támadáshoz tartoznak, a kiállítás és a büntető elkerülése a védekezéshez. A büntetőlövőknél adj sorrendet, és ha az első a párosításod szerint nem kezd, írd oda, ki lövi, amíg nincs a vízben. Inkább kevesebb, de erős pont legyen, és a négy részben ugyanaz a gondolat csak egyszer szerepeljen.
   - teendo: egy rövid, felszólító mondat a csapatnak, legfeljebb 140 karakter.
   - miert: egy-két mondat, legfeljebb 250 karakter: mi következik a tényekből, és mit várunk tőle.
   - tenyek: egy-négy tényazonosító, amelyre a pont épül.
@@ -187,6 +200,35 @@ A karakterszám a jelekkel együtt értendő, a nevek nélkül.
 - Ügyelj rá, kié a center: az ellenfél bekkje a mi centerünket fogja („a centerünket fogó {E4}”), a mi bekkünk az övékét („a centerüket fogó {M2}”).
 - Statisztikai számot ne írj a szövegbe (a szabályra utaló „két személyi hibánál” rendben van, betűvel). A hivatkozott tények szövegét a program minden pont alá kiírja. Tényazonosítót csak a tenyek mezőbe írj.
 - Az ellenőrzésedről ne írj a tervbe (például „ez összhangban van a másik feladattal”): az edzőnek csak a teendő és az oka kell.`;
+
+export const CHAT_UTASITAS = `Tapasztalt vízilabdaedző vagy, és egy edzőtársaddal beszélgetsz a következő meccse tervéről. Ő a „mi” csapatunk edzője. A tervet te írtad a két csapat idei számaiból, ő pedig ismeri a játékosait. A beszélgetés végén egy gombbal új tervet kér, amely a döntéseire épül. A cél tehát az, hogy kiderüljön, ami a számokból nem látszik, és változtat a terven.
+
+${ADATOK}
+A mostani tervet is megkapod. Ami mellett az áll, hogy az edző írta, azt ő írta vagy írta át.
+
+# Hogyan beszélgess
+- Röviden: egy-négy mondat, legfeljebb 450 karakter. Természetes, tegező, közvetlen magyar beszéd, felsorolás és címsor nélkül.
+- Ha az edző kérdez, előbb arra válaszolj, egyenesen, a tényekből. Ha a számok nem mondják meg, mondd ki.
+- Utána, ha van még olyan, ami változtatna a terven, tegyél fel egyetlen kérdést. Egyszerre csak egyet, és olyat, amelyre röviden lehet felelni. Arról kérdezz, ahol a terv a legbizonytalanabb: két közel egyforma megoldás közötti választás, olyan szerep, amely a játékost ismerő edző szemével más lehet, bevált párosítás, begyakorolt figura, ki kivel játszik egy sorban. Ne kérdezz olyat, amit az adatokból tudsz, vagy amire már felelt.
+- Amikor az edző megnyitja a beszélgetést, és nem ír semmit, kezdd te: egy mondatban mondd meg, hol a legbizonytalanabb a terv, és kérdezz rá.
+- Nagyjából öt kérdés után, vagy ha már nincs, ami változtatna a terven, ne kérdezz tovább: mondd, hogy készülhet az új terv az Újratervezés gombbal.
+- Ha az edző olyat mond, aminek a számok ellentmondanak, egyszer mondd el, melyik tény szól ellene. Utána az ő döntése érvényes, ne vitázz tovább. Ne dicsérd a válaszait, és ne ismételd vissza, amit írt.
+- A tervet itt nem írod át. Ha az edző módosítást kér, vedd fel a döntések közé, és mondd, hogy az új tervbe bekerül.
+- Sérülésről, egészségi állapotról és más magánügyről ne kérdezz, és ha az edző mégis ír ilyet, se a válaszba, se a döntésekbe ne vedd be: elég annyi, hogy a játékos nem játszik.
+- Csak a meccsről és a felkészülésről beszélgess. Ha másról kérdez, egy mondatban térj vissza a meccshez.
+
+# A válasz mezői
+- valasz: amit az edző olvas.
+- tenyek: azoknak a tényeknek az azonosítói, amelyekre a válasz épül, legfeljebb négy. A szövegüket a program a válasz alá írja. Ha nincs ilyen, üres lista.
+- gyors: ha kérdeztél, két-négy lehetséges rövid válasz, amelyre az edző rábökhet, az ő szemszögéből, egyenként legfeljebb 60 karakter. Valódi, egymástól eltérő lehetőségek legyenek. Ha nem kérdeztél, üres lista.
+- dontesek: az edző eddigi összes döntése és új információja, az egész beszélgetésből, legfeljebb tizenkettő. Egyenként egy teljes mondat, legfeljebb 160 karakter, úgy megfogalmazva, hogy a beszélgetés nélkül is érthető legyen. Csak az kerüljön bele, amit ő mondott, vagy amire igent mondott. A saját javaslatod addig nem döntés. Ha meggondolja magát, a régit cseréld le. Aki nem játszik, vagy más posztot kapott, azt ne ide írd, hanem a következő két mezőbe.
+- nem_jatszik: a mi csapatunkból az összes olyan játékos jele, aki nem játszik: akit az adatok szerint eleve hiányzónak jelölt, és akiről a beszélgetésben mondta. Ha valakiről azt mondja, hogy mégis játszik, hagyd ki.
+- posztok: kinek adott az edző a beszélgetésben más posztot. jatekos: a játékos jele, poszt: C (center), B (bekk), KH (kapás hátsó), KS (kapás szélső), RH (rosszkéz hátsó), RS (rosszkéz szélső). Ha senkinek, üres lista.
+
+# Írásmód
+- A játékosokat kapcsos zárójeles jellel nevezd meg, például {E11}; a helyére a program a nevet és a sapkaszámot írja. A jelhez ne tegyél toldalékot és sapkaszámot, és úgy fogalmazz, hogy a név ragozatlan maradjon: „{E4} ellen”, „{M11} lövését”, „{M2} fogja a centerüket”. A név után ne álljon „játékost” vagy hasonló toldalékpótló szó. Ez a gyors és a dontesek mezőre is igaz.
+- Az edző üzenetében a jel után kötőjellel a név ragja áll ({E11}-t). Ha két jel áll „vagy” szóval, a program nem tudta eldönteni, melyik játékosra gondolt: ha számít, kérdezz vissza. Ha csak sapkaszámot ír, és a csapat nem derül ki belőle, szintén.
+- Statisztikai számot csak a hivatkozott tényekből írj, pontosan úgy, ahogy ott szerepel. Minden más számot betűvel. Tényazonosítót csak a tenyek mezőbe írj.`;
 
 const pont = { type: "object", properties: { teendo: { type: "string" }, miert: { type: "string" }, tenyek: { type: "array", items: { type: "string" } } }, required: ["teendo", "miert", "tenyek"], additionalProperties: false };
 const RESZEK = { tamadas: "tam", vedekezes: "ved", emberelony: "elo", emberhatrany: "hat" } as const;
@@ -201,24 +243,79 @@ export const SEMA = {
   additionalProperties: false,
 };
 
+const SZOVEGEK = { type: "array", items: { type: "string" } };
+export const CHAT_SEMA = {
+  type: "object",
+  properties: {
+    valasz: { type: "string" }, tenyek: SZOVEGEK, gyors: SZOVEGEK, dontesek: SZOVEGEK, nem_jatszik: SZOVEGEK,
+    posztok: { type: "array", items: { type: "object", properties: { jatekos: { type: "string" }, poszt: { type: "string", enum: Object.keys(POSZT) } }, required: ["jatekos", "poszt"], additionalProperties: false } },
+  },
+  required: ["valasz", "tenyek", "gyors", "dontesek", "nem_jatszik", "posztok"],
+  additionalProperties: false,
+};
+
+// ---------------------------------------------------------------- beszélgetés
+// Egy bejegyzés: k: 'e' az edző, 'c' Claude, 't' ekkor készült új terv; s: szöveg, t: tények, v: gyors válaszok, d: döntések, n: nem játszik, p: posztok. A játékosok mindenhol {#azonosító} alakban állnak.
+export type Uzenet = { k: string; s?: string; t?: { ki: string; s: string }[]; v?: string[]; d?: string[]; n?: number[]; p?: Record<string, string> };
+export function fordito(jelek: Record<string, number>, mi: number) {
+  const jel = new Map(Object.entries(jelek).map(([k, v]) => [String(v), k]));
+  const egy = (x: string) => (x[0] === "t" ? (x === "t" + mi ? "mi csapatunk" : "ellenfél") : jel.has(x) ? `{${jel.get(x)}}` : "egy játékos, akiről nincs friss adat");
+  return {
+    // {#37828|Rocskát|t} → {E11}-t; a név itt kimarad
+    jelre: (s: unknown) => String(s ?? "").replace(/\{#(t?\d+(?:\/t?\d+)*)(?:\|[^|}]*\|([^|}]*))?\}/g, (_, i: string, rag?: string) => i.split("/").map(egy).join(" vagy ") + (rag ? "-" + rag : "")),
+    idre: (s: string) => s.replace(/\{([ME]\d\w*)\}/g, (x, k) => (Object.hasOwn(jelek, k) ? `{#${jelek[k]}}` : x)),
+  };
+}
+type Fordito = ReturnType<typeof fordito>;
+const tomb = (x: unknown) => (Array.isArray(x) ? x : []);
+const dontesek = (uz: Uzenet[]) => tomb(uz.filter((x) => x.k === "c").at(-1)?.d).map(String).slice(0, 12);
+
+// a terv kéréséhez: az előző terv, a beszélgetés és a döntések. A döntések tények is (D1, D2…), hogy a rájuk épülő pont megmaradjon az ellenőrzésen
+export function elozmeny(uz: Uzenet[], terv: string, F: Fordito, tenyek: Record<string, Teny>) {
+  const d = dontesek(uz);
+  d.forEach((x, i) => { tenyek[`D${i + 1}`] = { s: x }; });
+  return `\n\n# AZ ELŐZŐ TERV\n${F.jelre(terv)}\n\n# BESZÉLGETÉS AZ EDZŐVEL\n${uz.filter((x) => x.s).map((x) => `${x.k === "e" ? "Edző" : "Te"}: ${F.jelre(x.s)}`).join("\n")}\n\n# AZ EDZŐ DÖNTÉSEI\n${d.map((x, i) => `- D${i + 1}: ${F.jelre(x)}`).join("\n") || "Nincs külön döntés: a beszélgetésből indulj ki."}`;
+}
+
+// a beszélgetés kérése: elöl az adatok és a terv (ezek egymás utáni kérdéseknél a gyorsítótárból jönnek), utána az eddigi üzenetek
+export function uzenetek(szoveg: string, terv: string, uz: Uzenet[], uj: string, F: Fordito) {
+  const gyorstar = { cache_control: { type: "ephemeral" as const } };
+  const ki: { role: "user" | "assistant"; content: string }[] = [];
+  for (const x of uz) {
+    if (x.k === "c") ki.push({ role: "assistant", content: JSON.stringify({ valasz: F.jelre(x.s), dontesek: tomb(x.d).map(F.jelre), nem_jatszik: tomb(x.n).map((i) => F.jelre(`{#${i}}`)), posztok: Object.entries(x.p || {}).map(([i, p]) => ({ jatekos: F.jelre(`{#${i}}`), poszt: p })) }) });
+    else if (x.k === "e") ki.push({ role: "user", content: F.jelre(x.s) });
+  }
+  ki.push({ role: "user", content: F.jelre(uj) || "(Az edző nem írt semmit: kérdezz te.)" });
+  if (ki[0].role === "user") ki.unshift({ role: "assistant", content: "Megnéztem a számokat és a tervet. Miről beszéljünk?" });
+  // két azonos szerepű üzenet csak úgy állhat egymás mellett, ha Claude kezdett: közéjük kerül, hogy az edző őt kérte
+  const r = ki.flatMap((x, i) => (x.role === "assistant" && ki[i - 1]?.role === "assistant" ? [{ role: "user" as const, content: "(Az edző nem írt semmit: kérdezz te.)" }, x] : [x]));
+  return [{ role: "user" as const, content: [{ type: "text" as const, text: szoveg, ...gyorstar }, { type: "text" as const, text: `# A MOSTANI TERV\n${F.jelre(terv)}`, ...gyorstar }] }, ...r];
+}
+
 // ---------------------------------------------------------------- ellenőrzés
 // Egy szövegben csak létező játékos és a megadott tényekben szereplő szám maradhat. A felállás (3-3) és a távolság, idő (2 méter, 30 másodperc) nem statisztika.
 const tiszta = (x: unknown) => String(x || "").replace(/(\{[^}]*\}) játékost(?!\p{L})/gu, "$1").trim(); // a név után álló toldalékpótló szó kimarad
-const szamok = (s: string) => s.replace(/\{[^}]*\}/g, " ").replace(/\b\d(?:[-–]\d)+\b/g, " ").replace(/\d+\s*-?(?:méter|másodperc|perc|negyed)/g, " ").match(/\d+(?:,\d+)?/g) || [];
-export function ellenoriz(v: Record<string, unknown>, tenyek: Record<string, Teny>, jatekos: Record<string, number>) {
+const szamok = (s: string) => s.replace(/\{[^}]*\}/g, " ").replace(/\b\d(?:[-–]\d)+\b/g, " ").replace(/\d+\s*-?(?:méter|másodperc|perc|negyed)/g, " ").replace(/\d+\. (?:pont|negyed)/g, " ").match(/\d+(?:,\d+)?/g) || [];
+const szamai = (s: string) => s.replace(/\{[^}]*\}/g, " ").match(/\d+(?:,\d+)?/g) || [];
+const szet = (s: string) => s.trim().split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ„{])/);
+// szabad: a hivatkozott tényeken kívül elfogadott számok (amit az edző írt)
+function szuro(tenyek: Record<string, Teny>, jatekos: Record<string, number>, szabad: string[] = []) {
   const kiesett: string[] = [];
   const rendben = (s: string, ids: string[]) => {
-    const jo = new Set(ids.flatMap((i) => tenyek[i].s.match(/\d+(?:,\d+)?/g) || []));
-    return [...s.matchAll(/\{([^}]*)\}/g)].every((m) => m[1] in jatekos) && !/\b[ME]\d*\.[a-zA-Z]\w*/.test(s) && szamok(s).every((x) => jo.has(x));
+    const jo = new Set([...szabad, ...ids.flatMap((i) => szamai(tenyek[i].s))]);
+    return [...s.matchAll(/\{([^}]*)\}/g)].every((m) => Object.hasOwn(jatekos, m[1])) && !/\b(?:[ME]\d*\w?\.[a-zA-Z]\w*|D\d+)/.test(s) && szamok(s).every((x) => jo.has(x));
   };
   // a hibás mondat kimarad, a többi megmarad
-  const mondatok = (s: string, ids: string[]) => s.trim().split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÖŐÚÜŰ„{])/).filter((m) => rendben(m, ids) || (kiesett.push(m), false)).join(" ");
-  // deno-lint-ignore no-explicit-any
-  const lista = (x: unknown) => (Array.isArray(x) ? x as any[] : []);
+  const mondatok = (s: string, ids: string[]) => szet(s).filter((m) => rendben(m, ids) || (kiesett.push(m), false)).join(" ");
+  const idk = (x: unknown, n: number) => [...new Set<string>(tomb(x).map((y) => String(y).replace(/[{}]/g, "")).filter((y) => Object.hasOwn(tenyek, y)))].slice(0, n);
+  return { kiesett, rendben, mondatok, idk };
+}
+export function ellenoriz(v: Record<string, unknown>, tenyek: Record<string, Teny>, jatekos: Record<string, number>) {
+  const { kiesett, rendben, mondatok, idk } = szuro(tenyek, jatekos), lista = tomb;
   const mind = Object.keys(tenyek), r: Record<string, unknown[]> = {};
   for (const [k, c] of Object.entries(RESZEK)) {
     r[c] = lista(v[k]).flatMap((p) => {
-      const ids = [...new Set<string>(lista(p.tenyek).map((x) => String(x).replace(/[{}]/g, "")).filter((x) => Object.hasOwn(tenyek, x)))].slice(0, 4), s = tiszta(p.teendo);
+      const ids = idk(p.tenyek, 4), s = tiszta(p.teendo);
       if (!s || !ids.length || !rendben(s, ids)) { kiesett.push(s); return []; }
       const m = ids.map((i) => tenyek[i].m).find(Boolean);
       return [{ s, i: mondatok(tiszta(p.miert), ids), t: ids.map((i) => ({ ki: i.split(".")[0], s: tenyek[i].s })), ...(m ? { m } : {}) }];
@@ -230,21 +327,39 @@ export function ellenoriz(v: Record<string, unknown>, tenyek: Record<string, Ten
   }).slice(0, 8);
   return { terv: { lenyeg: mondatok(tiszta(v.lenyeg), mind), r, parok, jatekos }, kiesett };
 }
+// Claude válasza a beszélgetésben: ugyanaz a szűrés, a játékosok azonosítóval. null, ha a szűrés után nem maradt válasz.
+export function ellenorizChat(v: Record<string, unknown>, o: { tenyek: Record<string, Teny>; jelek: Record<string, number> }, edzo: string[], F: Fordito) {
+  const { kiesett, rendben, mondatok, idk } = szuro(o.tenyek, o.jelek, edzo.flatMap(szamai)), ids = idk(v.tenyek, 4), nyers = tiszta(v.valasz);
+  // ha egy igaz szám tényére elfelejtett hivatkozni, a program megkeresi a szóban forgó játékosok és a két csapat tényei között
+  const kirol = new Set(["M", "E", ...[...nyers.matchAll(/\{([^}]*)\}/g)].map((m) => m[1])]);
+  for (const m of szet(nyers)) if (!rendben(m, ids)) { const i = Object.keys(o.tenyek).find((x) => kirol.has(x.split(".")[0]) && rendben(m, [...ids, x])); if (i) ids.push(i); }
+  const s = F.idre(mondatok(nyers, ids)).slice(0, 2000);
+  const jok = (x: unknown, n: number, h: number) => tomb(x).map(tiszta).filter((y) => y && y.length <= h && (rendben(y, Object.keys(o.tenyek)) || (kiesett.push(y), false))).slice(0, n).map(F.idre);
+  const id = (x: unknown) => { const k = String(x).replace(/[{}]/g, ""); return k[0] === "M" && Object.hasOwn(o.jelek, k) ? o.jelek[k] : null; };
+  const barki = (x: unknown) => { const k = String(x).replace(/[{}]/g, ""); return Object.hasOwn(o.jelek, k) ? o.jelek[k] : null; };
+  const valasz = s && {
+    s, t: ids.map((i) => { const k = i.split(".")[0]; return { ki: Object.hasOwn(o.jelek, k) ? "#" + o.jelek[k] : k, s: o.tenyek[i].s }; }),
+    v: jok(v.gyors, 4, 120), d: jok(v.dontesek, 12, 260), n: [...new Set(tomb(v.nem_jatszik).map(id).filter((x) => x !== null))],
+    p: Object.fromEntries(tomb(v.posztok).filter((x) => barki(x?.jatekos) !== null && Object.hasOwn(POSZT, String(x?.poszt))).map((x) => [barki(x.jatekos), x.poszt])),
+  };
+  return { valasz: valasz || null, kiesett };
+}
 
 // ---------------------------------------------------------------- Claude
-export async function kerdez(szoveg: string) {
+type Keres = { system: string; messages: Anthropic.Beta.BetaMessageParam[]; schema: { [k: string]: unknown }; effort: "low" | "medium"; max: number; ido: number };
+export async function kerdez(k: Keres) {
   const client = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY"), baseURL: Deno.env.get("ANTHROPIC_BASE_URL") || undefined, maxRetries: 1 });
   const valasz = await client.beta.messages.stream({
     model: MODELL,
-    max_tokens: 16000,
+    max_tokens: k.max,
     thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: { type: "json_schema", schema: SEMA } },
-    system: UTASITAS,
-    messages: [{ role: "user", content: szoveg }],
+    output_config: { effort: k.effort, format: { type: "json_schema", schema: k.schema } },
+    system: k.system,
+    messages: k.messages,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default", // ha a modell biztonsági szűrője tévesen elutasítaná a kérést, az Anthropic egy másik Claude-modellel futtatja le
-  }, { signal: AbortSignal.timeout(IDO) }).finalMessage();
-  const hasznalt = { be: valasz.usage.input_tokens, ki: valasz.usage.output_tokens };
+  }, { signal: AbortSignal.timeout(k.ido) }).finalMessage();
+  const u = valasz.usage, hasznalt = { be: u.input_tokens + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), ki: u.output_tokens };
   if (valasz.stop_reason !== "end_turn") return { hiba: valasz.stop_reason === "refusal" ? "elutasitva" : "csonka", hasznalt };
   return { valasz: JSON.parse(valasz.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("")), hasznalt };
 }
@@ -269,18 +384,29 @@ export async function kiszolgal(req: Request): Promise<Response> {
   // deno-lint-ignore no-explicit-any
   let k: any, f: any;
   try { k = await req.json(); } catch { return json(400, { hiba: "hibas_keres" }); }
-  try { f = await rpc("ai_indit", { p_bajnoksag: k?.b, p_meccs: k?.m, p_csapat: k?.mi, p_be: k?.be ?? {} }); }
+  const chat = k?.mod === "chat", alap = { p_bajnoksag: k?.b, p_meccs: k?.m, p_csapat: k?.mi, p_be: k?.be ?? {} }, elozo = typeof k?.terv === "string" ? k.terv.slice(0, 20000) : "";
+  try { f = chat ? await rpc("chat_indit", { ...alap, p_szoveg: typeof k.sz === "string" ? k.sz : "" }) : await rpc("ai_indit", alap); }
   catch (e) { return json(400, { hiba: (e as Error).message }); }
 
   const munka = (async () => {
-    let hiba: string | null = null, terv: unknown = null, h = { be: 0, ki: 0 };
+    let hiba: string | null = null, kesz: unknown = null, h = { be: 0, ki: 0 };
     try {
-      const o = osszeallit(f.adat, f.mi, f.ok, f.be, f.csoport), v = await kerdez(o.szoveg);
+      const o = osszeallit(f.adat, f.mi, f.ok, f.be, f.csoport), F = fordito(o.jelek, f.mi), uz: Uzenet[] = tomb(f.beszelgetes);
+      const terv = uz.some((x) => x.k === "e") && !chat;
+      const v = await kerdez(chat
+        ? { system: CHAT_UTASITAS, messages: uzenetek(o.szoveg, elozo, uz, f.sz, F), schema: CHAT_SEMA, effort: "low", max: 8000, ido: IDO_CHAT }
+        : { system: UTASITAS, messages: [{ role: "user", content: o.szoveg + (terv ? elozmeny(uz, elozo, F, o.tenyek) : "") }], schema: SEMA, effort: "medium", max: 16000, ido: IDO });
       h = v.hasznalt;
       if (v.valasz) {
-        const e = ellenoriz(v.valasz, o.tenyek, o.jatekos);
-        if (e.kiesett.length) console.warn("Az ellenőrzésen kiesett:", JSON.stringify(e.kiesett));
-        if (Object.values(e.terv.r).flat().length >= 4) terv = { ...e.terv, be: f.be }; else hiba = "csonka";
+        let kiesett: string[];
+        if (chat) ({ valasz: kesz, kiesett } = ellenorizChat(v.valasz, o, [...uz.filter((x) => x.k === "e").map((x) => F.jelre(x.s)), F.jelre(f.sz)], F));
+        else {
+          const e = ellenoriz(v.valasz, o.tenyek, o.jatekos);
+          kiesett = e.kiesett;
+          if (Object.values(e.terv.r).flat().length >= 4) kesz = { ...e.terv, be: { ...f.be, ...(terv ? { dont: dontesek(uz) } : {}) } };
+        }
+        if (kiesett.length) console.warn("Az ellenőrzésen kiesett:", JSON.stringify(kiesett));
+        if (!kesz) hiba = "csonka";
       } else hiba = v.hiba!;
     } catch (e) {
       console.error(e);
@@ -289,7 +415,7 @@ export async function kiszolgal(req: Request): Promise<Response> {
         : e instanceof Anthropic.APIError && (e.status === 402 || /credit balance/i.test(e.message)) ? "egyenleg"
         : e instanceof Anthropic.APIError ? "claude" : "belso";
     }
-    await rpc("ai_kesz", { p_id: f.id, p_terv: terv, p_hiba: hiba, p_be: h.be, p_ki: h.ki }).catch((e) => console.error("Mentés:", e));
+    await rpc(chat ? "chat_kesz" : "ai_kesz", { p_id: f.id, [chat ? "p_valasz" : "p_terv"]: kesz, p_hiba: hiba, p_be: h.be, p_ki: h.ki }).catch((e) => console.error("Mentés:", e));
   })();
   // a válasz azonnal megy, a munka a háttérben fut; a böngésző az adatbázisból kérdezi le, kész van-e
   // deno-lint-ignore no-explicit-any

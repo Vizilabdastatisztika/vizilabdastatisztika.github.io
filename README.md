@@ -91,7 +91,8 @@ Az `edzoi/` mappa a nyilvános oldal mellett egy belépéshez kötött részt ad
 
 - `vlstat.py`: letöltés, számítás, export
 - `rules.py`: eseménykódok, statisztikai mezők, pontsúlyok (itt kell módosítani, ha a szabály változik)
-- `supabase/functions/meccsterv/index.ts`: a meccstervet író Claude-hívás és a válasz ellenőrzése
+- `edzoi/chat.js`: beszélgetés Claude-dal a tervről, névcsere küldés előtt, új terv a döntésekből
+- `supabase/functions/meccsterv/index.ts`: a meccstervet író és a tervről beszélgető Claude-hívás, a válaszok ellenőrzése
 - `felkeszules.py`: az edzői felület adatai (következő meccsek, csapat-összehasonlítás) és a feltöltésük
 - `data/cache/`: letöltött, személyes adatoktól megtisztított meccsadatok (nincs a repóban)
 - `.github/workflows/frissites.yml`: napi automatikus frissítés és közzététel

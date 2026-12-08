@@ -12,7 +12,8 @@ const ERR={invalid_credentials:'Hibás e-mail-cím vagy jelszó.',user_already_e
   mar_van_kerelem:'Már van beküldött kérelmed.',nincs_jogosultsag:'Ehhez nincs jogosultságod.',nincs_belepve:'Lejárt a belépésed. Lépj be újra.',nincs_elfogadva:'A kérelemhez el kell fogadnod a tájékoztatót.',
   nincs_ilyen_edzo:'Ezzel a címmel nincs jóváhagyott edző. Csak olyannal oszthatod meg, aki már regisztrált, és megkapta a hozzáférést.',sajat_cim:'Ez a saját címed.',nincs_terv:'Ez a terv már nem létezik.',
   nincs_meccs:'Ez a meccs már nincs a kiírtak között, ezért új terv nem menthető hozzá.',hibas_terv:'A terv túl hosszú, rövidíts rajta.',sok_terv:'Elérted az 500 tervet. Törölj régieket, hogy újat menthess.',
-  napi_keret:'Elérted a napi 10 tervet. Holnap újra készíthetsz.',kozos_keret:'Elfogyott a Claude-tervek közös kerete. Próbáld holnap, vagy szólj az oldal fejlesztőjének.',keves_meccs:'Mindkét csapatnak legalább 3 lejátszott meccse kell hozzá.',
+  napi_keret:'Elérted a napi 10 tervet. Holnap újra készíthetsz.',kozos_keret:'Elfogyott a Claude-kérések közös kerete. Próbáld holnap, vagy szólj az oldal fejlesztőjének.',napi_uzenet:'Elérted a napi 40 üzenetet. Holnap folytathatod.',sok_uzenet:'Ez a beszélgetés elérte a hosszkorlátot. Készíts belőle új tervet, vagy töröld, és kezdj újat.',hosszu_uzenet:'Az üzenet túl hosszú. Küldd el két részben.',
+  mar_valaszol:'Claude még az előző üzenetedre válaszol.',mar_keszul:'Most éppen egy terved készül. Várd meg, amíg kész.',keves_meccs:'Mindkét csapatnak legalább 3 lejátszott meccse kell hozzá.',
   nincs_beallitva:'A Claude-kapcsolat még nincs beállítva. Szólj az oldal fejlesztőjének.',nincs_fuggveny:'A tervkészítő most nem érhető el. Próbáld újra néhány perc múlva.'};
 const why=e=>ERR[e?.code]||ERR[e?.message]||(e?.code==='23514'?'Valamelyik mező túl rövid vagy túl hosszú.':'Nem sikerült. Ellenőrizd az internetkapcsolatot, és próbáld újra.');
 
