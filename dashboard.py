@@ -21,7 +21,7 @@ POOL_JS = TEMPLATE.with_name("pool.js")  # a fejléc vize, mindkét sablonba bek
 THEME_JS = TEMPLATE.with_name("theme.js")  # világos/sötét kapcsoló, mindkét sablonba bekerül
 COUNT_JS = TEMPLATE.with_name("count.js")  # névtelen látogatottság-mérés, mindkét sablonba bekerül
 EDZOI = TEMPLATE.with_name("edzoi")  # belépéshez kötött edzői felület (lásd edzoi/BEALLITAS.md)
-EDZOI_FILES = ("index.html", "app.js", "meccsek.js", "terv.js", "javaslat.js", "style.css", "adatkezeles.html", "adatkezeles.js", "supabase.js", "supabase.LICENSE.txt", "config.json")
+EDZOI_FILES = ("index.html", "app.js", "meccsek.js", "terv.js", "chat.js", "javaslat.js", "style.css", "adatkezeles.html", "adatkezeles.js", "supabase.js", "supabase.LICENSE.txt", "config.json")
 
 
 def read_template(path: Path) -> str:
