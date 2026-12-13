@@ -139,6 +139,9 @@ def fetch_game_detail(game_id: int, refresh: bool):
             "official_player_stats": stats,
             "official_team_stats": g.get("teamGameStats") or [],
         }
+    c = CACHE / f"game_{game_id}.json"
+    if not refresh and c.exists() and not json.loads(c.read_text(encoding="utf-8"))["events"]:
+        refresh = True  # az üresen letöltött meccset újra lekérjük: a jegyzőkönyv később is felkerülhet az IVR-be
     return cached(f"game_{game_id}.json", f, refresh)
 
 
@@ -275,13 +278,17 @@ def process_competition(comp, games, team, refresh, comps_meta):
     """Egy bajnokság összes lezárt meccse: számítás, validálás, CSV-k, kimutatás. Visszaad: összefoglaló dict."""
     cid, comp_name = comp["id"], comp["name"]
     done = sorted((g for g in games if g["status"] == "completed"), key=lambda g: (g["start"] or "", g["id"]))
-    league, total_diffs, all_unknown, failed = [], [], Counter(), []
+    league, total_diffs, all_unknown, failed, empty = [], [], Counter(), [], []
     for n, g in enumerate(done, 1):
         try:
             d = fetch_game_detail(g["id"], refresh)
         except Exception as e:  # egy hibás meccs ne állítsa le az egészet
             failed.append(g["id"])
             print(f"  FIGYELEM: a {g['id']} meccs nem tölthető le ({e}), kimarad.")
+            continue
+        if not d["events"] and not (g["home_score"] or g["away_score"]):
+            # lezártnak jelölt, de üres meccs (nincs még jegyzőkönyv): ne számítson 0–0-s döntetlennek
+            empty.append(g["id"])
             continue
         comp_stats, unknown = compute_game(d)
         all_unknown.update(unknown)
@@ -290,6 +297,8 @@ def process_competition(comp, games, team, refresh, comps_meta):
         league.append((g, d, comp_stats, tev, quarters))
         if n % 50 == 0:
             print(f"  {n}/{len(done)} meccs")
+    if empty:
+        print(f"  FIGYELEM: {len(empty)} lezárt meccsnek még nincs eseménylistája, kimarad: {', '.join(map(str, empty))}")
     if not league:
         return None
     tnames = {}
