@@ -194,7 +194,7 @@ def context_stats(detail, stats):
       és nem büntető lövése ugyanannak a csapatnak (egy lövés egyszer)
     - *_after_timeout: az időkérés utáni első érdemi esemény a kérő csapat lövése
       (kapuscsere, gólpassz, sarokdobás, negyedvége és a saját labdabirtoklás nem szakítja meg)
-    - fouled_outs: legalább 3 személyi hiba (EF+EC+PF+EN) a meccsen"""
+    - fouled_outs: legalább 3 személyi hiba (EF+EC+PF+EP+EN+SR+ES) a meccsen"""
     ev = ordered(detail["events"])
     used = set()
     for i, e in enumerate(ev):

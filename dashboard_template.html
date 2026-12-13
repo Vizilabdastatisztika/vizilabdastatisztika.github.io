@@ -738,7 +738,7 @@ function boot(ti){
   sel.innerHTML=idx.map(i=>`<option value="${G[i].id}">${esc(heads[i])}</option>`).reverse().join('');
   sel.onchange=()=>location.hash='meccs-'+sel.value;
   const isGoal=c=>!!c&&c[0]==='G'&&c!=='GK',isShot=c=>!!c&&'GSM'.includes(c[0])&&!['GK','SR'].includes(c),is=x=>c=>c===x;
-  const SAVES=new Set(['SA','SC','SF','SH','SX','ST','SP']),EXC=new Set(['EF','EC','PF','EN','SR','ES']);
+  const SAVES=new Set(['SA','SC','SF','SH','SX','ST','SP']),EXC=new Set(['EF','EC','PF','EP','EN','SR','ES']);
   const QF={g:isGoal,sh:isShot,xg:is('GX'),ed:is('ER'),pd:is('PR'),a:is('AS'),st:is('TA'),of:is('TF'),ex:c=>EXC.has(c),b:is('BR'),sp:is('CS'),timeouts:is('TO'),corners_won:is('CT'),possessions:is('PS')};
   function showMatch(gi){const g=G[gi],t=T[gi],E=EV.filter(e=>e[0]===gi),opp=g.opp;sel.value=g.id;
     $('#mPrev').disabled=gi===0;$('#mNext').disabled=gi===nG-1;$('#mPrev').onclick=()=>location.hash='meccs-'+G[gi-1].id;$('#mNext').onclick=()=>location.hash='meccs-'+G[gi+1].id;
@@ -788,7 +788,7 @@ function boot(ti){
       table($('#mtable'),[{k:'cap',h:'',l:1,v:r=>+r.cap||0,html:r=>cap(r.cap,isGk(r))},{k:'n',h:'Név',l:1,a:1,v:r=>NM[r.p]||'?'},{k:'pts',h:'Pont',v:r=>r.pts,html:r=>`<b>${esc(n1(r.pts))}</b>`},C('g','Gól'),C('sh','Lövés'),C('a','Passz','gólpassz'),C('st','Szerz.','labdaszerzés'),C('ed','Kih. k.','kiharcolt kiállítás'),C('pd','Kih. b.','kiharcolt büntető'),C('ex','Kiáll.','kiállítás'),C('of','T. hiba','támadóhiba'),
         C('sv','Védés'),{k:'pp',h:'Miből jön a pont',l:1,nos:1,html:r=>ppBar(r.pp,ex),v:()=>0}],mr,{sort:'pts',href:r=>'jatekos-'+r.p})};players();
 
-    const keyC=new Set(['GA','GC','GF','GT','GH','GX','GP','EF','EC','PF','EN','SR','ES','MP','SP','TO']);
+    const keyC=new Set(['GA','GC','GF','GT','GH','GX','GP','EF','EC','PF','EP','EN','SR','ES','MP','SP','TO']);
     const log=()=>{$('#evF').innerHTML=[['key','Fontosabbak'],['own',SC[ti]],['all','Minden']].map(([k,l])=>`<button aria-pressed="${evMode===k}" data-m="${k}">${esc(l)}</button>`).join('');
       $('#evF').querySelectorAll('button').forEach(b=>b.onclick=()=>{evMode=b.dataset.m;log()});let lq=0;
       $('#evlist').innerHTML=E.filter(e=>evMode==='all'?e[5]!=='PS':evMode==='own'?e[3]===1&&e[4]:keyC.has(e[5])).map(e=>{const c=L.codes[e[5]]||[e[5]||'?',0],goal=isGoal(e[5]),pt=e[4]?c[1]:0,h=e[1]!==lq?`<div class="q">${e[1]>4?'Ötösdobás':esc(e[1])+'. negyed'}</div>`:'';lq=e[1];

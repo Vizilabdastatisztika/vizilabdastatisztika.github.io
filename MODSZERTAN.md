@@ -43,6 +43,7 @@ A súlyokat a hivatalos pontértékekből fejtettük vissza lineáris regresszi�
 | Büntetőt okozó hiba (PF) | **−0,5** |
 | Cserés kiállítás (ES), illetve cserés kiállítás piros lappal (SR), durvaság* | **−1,5** |
 | Kiállítás 4 percre, brutalitás (EN)* | **−2,5** |
+| Kiállítás büntetővel (EP): a büntető mellé egy másik játékost is kiállítanak | 0 |
 
 ### Kapus
 
@@ -76,7 +77,7 @@ Blokk (BR), megnyert sprint / „labdaelhozás” (CS), sarokdobás (CT), labdab
 | Lövés | összes gól + összes kivédett (S*) + összes kihagyott (M*) |
 | Kihagyott lövés (`missed_shots`) | MA+MC+MF+MX+MH+MT (**a kihagyott büntető nem tartozik ide**) |
 | Akció / center / szabaddobás / ziccer / előny / hátrány / büntető lövés | a megfelelő G* + S* + M* kód |
-| Kiállítás | EF+EC+PF+EN+SR+ES |
+| Kiállítás | EF+EC+PF+EP+EN+SR+ES |
 | Kiharcolt kiállítás / büntető | ER / PR |
 | Gólpassz, labdaszerzés, blokk, támadóhiba | AS, TA, BR, TF |
 | Kapus védés / kapott gól | S* illetve G* események, ahol a kapus az esemény `game_goal_keeper_id`-ja |
@@ -87,10 +88,10 @@ Blokk (BR), megnyert sprint / „labdaelhozás” (CS), sarokdobás (CT), labdab
 |---|---|
 | Sarokdobást hozó lövés | A sarokdobás előtti utolsó lövés ugyanattól a csapattól, ugyanabban a negyedben. Csak kivédett vagy kihagyott lövés számít, büntető nem. Egy lövés egyszer számít. |
 | Lövés / gól időkérés után (és ezek emberelőnyös változata) | Az időkérés utáni első érdemi esemény a kérő csapat lövése. Kapuscsere, gólpassz, sarokdobás, negyedvége és a saját labdabirtoklás nem szakítja meg; minden más (pl. labdavesztés, kiállítás) igen. |
-| Kipontozódás | Legalább 3 személyi hiba a meccsen (EF+EC+PF+EN+SR+ES) |
+| Kipontozódás | Legalább 3 személyi hiba a meccsen (EF+EC+PF+EP+EN+SR+ES) |
 
 ### Emberelőny-kihasználás (saját mutató, nem az IVR-é)
-Csapatnál: emberelőnyös gól / az ellenfél kiállításai (EF, EC, EN, ES, SR; büntetős hiba és ötösdobás-párbaj nélkül). 2026. 12. 07. előtt a nyilvános kimutatás a „kiállítás róla” (ER) eseményekkel osztott. Azt nem minden kiállításnál rögzítik: az OB I-ben kb. 2%, az országos utánpótlásban 8–16%, néhány kis bajnokságban a kiállítások fele hiányzik, ezért a kihasználás túl magasnak látszott. A nyilvános oldal és az edzői felület most ugyanúgy számol. Játékosnál a nevező a saját emberelőnyös lövései. A játékosok pontja nem változott.
+Csapatnál: emberelőnyös gól / az ellenfél kiállításai (EF, EC, EP, EN, ES, SR; büntetős hiba és ötösdobás-párbaj nélkül). 2026. 12. 07. előtt a nyilvános kimutatás a „kiállítás róla” (ER) eseményekkel osztott. Azt nem minden kiállításnál rögzítik: az OB I-ben kb. 2%, az országos utánpótlásban 8–16%, néhány kis bajnokságban a kiállítások fele hiányzik, ezért a kihasználás túl magasnak látszott. A nyilvános oldal és az edzői felület most ugyanúgy számol. Játékosnál a nevező a saját emberelőnyös lövései. A játékosok pontja nem változott.
 
 **Kivétel:** ahol a bajnokság kiállításainak legalább 25%-ánál hiányzik az ER esemény, ott a nyilvános kimutatás az eredeti módon, az ER eseményekkel oszt, és nem mutatja az „Emberelőny” sort. Ezt a program bajnokságonként, minden frissítéskor az aktuális adatokból dönti el. Az így számolt érték a valósnál magasabb lehet (ezt az oldal is kiírja), ezért más bajnokságokéval nem vethető össze. 2026. 12. 07-én hat bajnokság ilyen: DVL Gyermek III. és Baby, Észak-Keleti Gyermek III., Gyermek IV. és Baby, Dél-Keleti Baby. Az edzői felület bajnokságait ez nem érinti.
 

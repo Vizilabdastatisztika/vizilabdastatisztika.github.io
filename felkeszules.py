@@ -24,7 +24,7 @@ ADAT = ROOT / "output" / "edzoi" / "adat.json"
 BAJNOKSAGOK = re.compile(r"\bOB I\. |^(?=.*\bOrszágos\b)(?=.*\bA1\b)(?=.*(Ifjúsági|Serdülő|Gyermek))")
 
 TIPUSOK = {"A": "Akció", "C": "Center", "X": "Emberelőny", "T": "Ziccer", "F": "Szabaddobás", "P": "Büntető", "H": "Emberhátrány"}
-KIALLITAS = ("EF", "EC", "EN", "ES", "SR")
+KIALLITAS = ("EF", "EC", "EP", "EN", "ES", "SR")
 EGYEB = {"AS": "as", "TA": "ta", "BR": "br", "TF": "tf", "CS": "cs", "PF": "pf"}
 
 # Mutatók: (csoport, név, számláló, nevező, melyik a jobb, magyarázat). "o" = a csapat, "p" = az ellenfelei a csapat meccsein.
