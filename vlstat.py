@@ -69,7 +69,8 @@ def place(f):
 
 
 def fetch_games(comp_id: int, refresh: bool):
-    """A bajnokság összes meccse (a lista mindig frissül, hogy az új eredmények bekerüljenek)."""
+    """A bajnokság összes meccse (a lista mindig frissül, hogy az új eredmények bekerüljenek).
+    A már kiírt, de még csapat nélküli meccs (pl. kupadöntő az elődöntők előtt) kimarad, amíg meg nem lesznek a résztvevői."""
     def f():
         d = get_json(f"games?filter[competition_id]={comp_id}&per_page=500&include=competitionGroup,competitionRound,facility")
         return [{
@@ -85,7 +86,7 @@ def fetch_games(comp_id: int, refresh: bool):
             "local": (g.get("start_date_time_in_location_time_zone") or "")[:16], "no_time": g.get("is_without_start_time"),
             "postponed": g.get("is_postponed"), "round": (g.get("competitionRound") or {}).get("name") or "",
             "place": place(g.get("facility") or {}),
-        } for g in d["data"]]
+        } for g in d["data"] if g["homeCompetitionTeam"] and g["awayCompetitionTeam"]]
     return cached(f"games_{comp_id}.json", f, True)
 
 
